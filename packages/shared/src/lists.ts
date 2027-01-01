@@ -13,7 +13,8 @@ export type Field = {
 };
 export type ListInfo = { title: string; one: string; fields: Field[]; about?: { label: string; select: string } };
 
-const name: Field = { key: "name", label: "Name", kind: "text", required: true, max: 120 };
+// The store skips a product with a longer brand (80), family (60) or note (40): see validate.ts.
+const name = (max = 120): Field => ({ key: "name", label: "Name", kind: "text", required: true, max });
 const description: Field = { key: "description", label: "Description", kind: "area", max: 5000 };
 const position: Field = { key: "position", label: "Order", kind: "number", hint: "1 is first; empty puts it last", min: 0, max: 9999 };
 
@@ -23,7 +24,7 @@ export const LISTS = {
     one: "brand",
     about: { label: "Country", select: "about:countries!country_id(name)" },
     fields: [
-      name,
+      name(80),
       { key: "logo", label: "Logo", kind: "picture" },
       { key: "country_id", label: "Country", kind: "choice", from: "countries" },
       { key: "city_id", label: "City", kind: "choice", from: "cities", hint: "choose the country first" },
@@ -39,7 +40,7 @@ export const LISTS = {
     one: "country",
     about: { label: "Region", select: "about:regions!region_id(name)" },
     fields: [
-      name,
+      name(),
       { key: "code", label: "Code", kind: "text", hint: "two letters, such as AE", max: 2 },
       { key: "region", label: "Region", kind: "text", required: true, suggest: "regions", hint: "choose one or type a new one", max: 120 },
       { key: "continent", label: "Continent of the new region", kind: "text", suggest: "continents", max: 120 },
@@ -50,17 +51,17 @@ export const LISTS = {
     title: "Cities",
     one: "city",
     about: { label: "Country", select: "about:countries!country_id(name)" },
-    fields: [name, { key: "country_id", label: "Country", kind: "choice", from: "countries", required: true }, description],
+    fields: [name(), { key: "country_id", label: "Country", kind: "choice", from: "countries", required: true }, description],
   },
   families: {
     title: "Fragrance families",
     one: "family",
     about: { label: "Parent family", select: "about:families!parent_id(name)" },
-    fields: [name, { key: "parent_id", label: "Parent family", kind: "choice", from: "families", hint: "only for a smaller group inside another family" }, position, description],
+    fields: [name(60), { key: "parent_id", label: "Parent family", kind: "choice", from: "families", hint: "only for a smaller group inside another family" }, position, description],
   },
-  notes: { title: "Notes", one: "note", fields: [name, description] },
-  product_types: { title: "Product types", one: "product type", fields: [name, position] },
-  collections: { title: "Collections", one: "collection", fields: [name, position, description, { key: "image", label: "Picture", kind: "picture" }] },
+  notes: { title: "Notes", one: "note", fields: [name(40), description] },
+  product_types: { title: "Product types", one: "product type", fields: [name(), position] },
+  collections: { title: "Collections", one: "collection", fields: [name(), position, description, { key: "image", label: "Picture", kind: "picture" }] },
 } satisfies Record<string, ListInfo>;
 
 export type ListName = keyof typeof LISTS;
@@ -104,6 +105,7 @@ export function parseItem(list: ListName, input: Record<string, unknown>): { ok:
     if (row.code && !/^[A-Z]{2}$/.test(row.code)) errors.code = "Use two letters, such as AE.";
   }
   if (typeof row.website === "string" && row.website && !/^https?:\/\/[^\s.]+\.[^\s]+$/.test(row.website)) errors.website = "Enter a full link that starts with https://.";
+  if (list === "notes" && String(row.name).includes(",")) errors.name = "A note cannot have a comma.";
   if (row.city_id && !row.country_id) errors.city_id = "Choose the country first.";
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, row };
 }

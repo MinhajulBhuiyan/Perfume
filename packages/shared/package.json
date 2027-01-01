@@ -4,6 +4,7 @@
   "private": true,
   "exports": {
     ".": "./src/products.ts",
+    "./product-fields": "./src/product-fields.ts",
     "./lists": "./src/lists.ts",
     "./validate": "./src/validate.ts",
     "./server": "./src/server.ts"

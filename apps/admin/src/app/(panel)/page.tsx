@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { adminCatalog, type Found, type Lists } from "@perfume/shared/server";
+import { adminCatalog, lowSizes, type Found, type Lists } from "@perfume/shared/server";
 import { requireSession } from "@/lib/session";
 import { ProductTable } from "@/components/product-table";
 
@@ -15,11 +15,13 @@ export default async function ProductsPage({ searchParams }: PageProps<"/">) {
   const filters = { q: one(q), brand: one(brand), family: one(family), page: Math.max(1, Math.floor(Number(one(page)) || 1)) };
   let list: Found | undefined;
   let lists: Lists | undefined;
+  let low: Record<string, string[]> = {};
   try {
     [list, lists] = await Promise.all([
       adminCatalog.find({ q: filters.q, brand: filters.brand, families: filters.family ? [filters.family] : [], page: filters.page, perPage: PER_PAGE }),
       adminCatalog.lists(),
     ]);
+    low = await lowSizes(list.products.map((p) => p.id));
   } catch (e) {
     console.error("Database read failed:", e instanceof Error ? e.message : "");
   }
@@ -45,7 +47,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/">) {
         </div>
       ) : null}
       {list && lists ? (
-        <ProductTable products={list.products} total={list.total} pages={Math.max(1, Math.ceil(list.total / PER_PAGE))} filters={filters} brands={lists.brands} families={lists.families} />
+        <ProductTable products={list.products} total={list.total} pages={Math.max(1, Math.ceil(list.total / PER_PAGE))} filters={filters} brands={lists.brands} families={lists.families} low={low} />
       ) : (
         <p role="alert" className="card mt-6 p-6 text-danger">The database could not be reached. Reload to try again.</p>
       )}

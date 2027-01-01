@@ -39,6 +39,8 @@ The site is light only.
 
 ## What to change
 - Products: in the operator panel
+- Stock: in the operator panel, under Inventory. Empty means in stock, not counted
+- Fields of the product form: `packages/shared/src/product-fields.ts`. `later: true` shows "Not shown in the shop yet"
 - Brands, countries, cities, families, notes, product types and collections: in the operator panel. A renamed or merged name is remembered, so the import does not bring it back
 - Brand name, WhatsApp number (the button is hidden while it is empty): `apps/store/src/config/brand.ts`
 - Colours, type scale and buttons: `apps/store/src/app/globals.css`; fonts: `apps/store/src/app/layout.tsx`. The ORVEL section keeps its own in `apps/store/src/components/orvel`

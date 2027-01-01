@@ -7,7 +7,7 @@ type Row = Record<string, unknown> & { id: number; name: string };
 
 /** A message meant for the person using the panel. Any other error stays in the server log. */
 export class ListError extends Error {}
-const check = (error: Problem) => {
+export const check = (error: Problem) => {
   if (!error) return;
   if (error.code === "P0001") throw new ListError(error.message); // written in our own database functions
   throw new Error(error.message);

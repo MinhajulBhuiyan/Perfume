@@ -50,13 +50,6 @@ const fromRow = (r: Row) =>
 /** A search pattern. % and _ are wildcards in one, so they are taken as ordinary letters. */
 export const likeText = (q: string) => `%${q.trim().slice(0, 80).replace(/[\\%_]/g, "\\$&")}%`;
 
-/** Check a product once more before it is written. */
-const checked = (p: Product) => {
-  const parsed = parseProduct({ ...p, ...p.notes });
-  if (!parsed.ok) throw new Error(`Invalid product: ${Object.values(parsed.errors).join(" ")}`);
-  return parsed.product;
-};
-
 const failed = (error: { code?: string; message: string }) => {
   if (error.code === "23505") return new Error("A product with this name already exists.");
   return new Error(error.message);
@@ -66,11 +59,6 @@ const gone = () => new Error("This product is no longer in the database.");
 
 export function supabaseCatalog({ write = false, timeout = 10000 } = {}): Catalog {
   const db = client(write ? "SUPABASE_SECRET_KEY" : "SUPABASE_PUBLISHABLE_KEY", timeout);
-
-  const save = async (input: Product, isNew: boolean) => {
-    const { error } = await db().rpc("save_product", { product: toRow(checked(input)), is_new: isNew });
-    if (error) throw failed(error);
-  };
 
   return {
     find: async (query) => {
@@ -119,8 +107,6 @@ export function supabaseCatalog({ write = false, timeout = 10000 } = {}): Catalo
         orvel: names(orvel.sort((a, b) => a.orvel_position! - b.orvel_position!)),
       };
     },
-    create: (product) => save(product, true),
-    update: (product) => save(product, false),
     setVisible: async (id, visible) => {
       const { data, error } = await db().from("products").update({ visible }).eq("id", id).select("id");
       if (error) throw failed(error);

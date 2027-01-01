@@ -1,200 +1,189 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import type { Product } from "@perfume/shared";
-import type { Lists } from "@perfume/shared/server";
-import type { Errors } from "@perfume/shared/validate";
+import {
+  changesOf, emptyProduct, emptySize, MAX_SIZES, PRIVATE_FIELDS, PRODUCT_FIELDS, SECTIONS, SIZE_FIELDS, tabOf, TABS,
+  type Errors, type Options, type ProductField, type ProductValues, type Tab, type Value, type Values,
+} from "@perfume/shared/product-fields";
 import { saveProduct } from "@/lib/actions";
-import { PhotoField } from "./photo-field";
+import { ProductFieldInput } from "./product-field";
 
-const start = (p?: Product) => ({
-  name: p?.name ?? "",
-  family: p?.family ?? "",
-  brand: p?.brand ?? "",
-  categories: p?.categories ?? [],
-  photos: p?.photos ?? [],
-  line: p?.line ?? "",
-  description: p?.description ?? "",
-  howToWear: p?.howToWear ?? "",
-  top: p?.notes.top.join(", ") ?? "",
-  heart: p?.notes.heart.join(", ") ?? "",
-  base: p?.notes.base.join(", ") ?? "",
-  image: p?.image ?? "",
-  notesImage: p?.notesImage ?? "",
-  visible: p?.visible ?? true,
-  bestSeller: p?.bestSeller ?? false,
-  sizes: (p?.sizes ?? [{ ml: 100, units: 1 }]).map((s) => ({
-    ml: String(s.ml),
-    units: String(s.units),
-    price: "price" in s ? String(s.price) : "",
-    stock: "stock" in s && s.stock !== null ? String(s.stock) : "",
-  })),
-});
+type Size = { key: number; id: string | null; values: Values; before: Values; reserved: number };
+const tabs = Object.keys(TABS) as Tab[];
 
-type Values = ReturnType<typeof start>;
-
-export function ProductForm({ product, lists }: { product?: Product; lists: Lists }) {
-  const [values, setValues] = useState(() => start(product));
+export function ProductForm({ id, product, options }: { id?: string; product?: ProductValues; options: Options }) {
+  const [before] = useState<Values>(() => product?.values ?? emptyProduct());
+  const [values, setValues] = useState(before);
+  const [sizes, setSizes] = useState<Size[]>(() => product?.sizes.map((s, key) => ({ ...s, key, before: s.values })) ?? [{ key: 0, id: null, values: { ...emptySize(), ml: "100" }, before: {}, reserved: 0 }]);
+  const [removed, setRemoved] = useState<string[]>([]);
+  const nextKey = useRef(sizes.length);
   const [errors, setErrors] = useState<Errors>({});
+  const [tab, setTab] = useState<Tab>("basic");
   const [busy, startSaving] = useTransition();
   const [uploading, setUploading] = useState(false);
 
   // Changing a field clears its old error.
-  const set = <K extends keyof Values>(key: K, value: Values[K]) => {
-    setValues((v) => ({ ...v, [key]: value }));
-    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== key)));
+  const clear = (key: string) => setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== key)));
+  const fail = (key: string, message: string) => setErrors((e) => ({ ...e, [key]: message }));
+  const next = (old: Values, key: string, value: Value | ((old: Value) => Value)) => ({ ...old, [key]: typeof value === "function" ? value(old[key]) : value });
+
+  const set = (key: string, value: Value | ((old: Value) => Value)) => {
+    // Another country means another city.
+    const city = PRODUCT_FIELDS.find((f) => f.within === key)?.key;
+    setValues((v) => ({ ...next(v, key, value), ...(city ? { [city]: "" } : {}) }));
+    clear(key);
   };
-  const setSize = (i: number, key: "ml" | "units" | "price" | "stock", value: string) =>
-    set("sizes", values.sizes.map((s, j) => (j === i ? { ...s, [key]: value } : s)));
+  const setSize = (size: Size, i: number, key: string, value: Value | ((old: Value) => Value)) => {
+    setSizes((all) => all.map((s) => (s.key === size.key ? { ...s, values: next(s.values, key, value) } : s)));
+    clear(`size${i}.${key}`);
+    clear("sizes");
+  };
+  const removeSize = (size: Size) => {
+    if (size.id && !window.confirm(`Remove the size ${size.before.ml} ml? When you save, its stock, SKU and cost details are deleted too.`)) return;
+    setSizes((all) => all.filter((s) => s.key !== size.key));
+    if (size.id) setRemoved((r) => [...r, size.id!]);
+    // Errors are kept by place in the list, so they no longer fit.
+    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !k.startsWith("size"))));
+  };
 
-  const problem = (key: string) =>
-    errors[key] && (
-      <span id={`${key}-error`} className="mt-1 block text-sm text-danger">
-        {errors[key]}
-      </span>
-    );
+  const save = () =>
+    startSaving(async () => {
+      const problems = await saveProduct(id ?? null, {
+        values: changesOf(values, before),
+        sizes: sizes.map((s) => ({ id: s.id, values: changesOf(s.values, s.before) })),
+        removed,
+      });
+      if (!problems) return;
+      setErrors(problems);
+      // Go to the first tab with a mistake, unless there is one here.
+      const wrong = Object.keys(problems).map(tabOf);
+      if (!wrong.includes(tab)) setTab(tabs.find((t) => wrong.includes(t)) ?? tab);
+      window.scrollTo({ top: 0 });
+    });
 
-  const text = (key: "name" | "line" | "top" | "heart" | "base", label: string, hint?: string) => (
-    <label className="block text-sm font-medium">
-      {label}
-      {hint && <span className="font-normal text-ink-soft"> ({hint})</span>}
-      <input value={values[key]} onChange={(e) => set(key, e.target.value)} aria-invalid={!!errors[key]} className="field mt-1" />
-      {problem(key)}
-    </label>
+  const mistakes = (t: Tab) => Object.keys(errors).filter((k) => tabOf(k) === t).length;
+  const field = (f: ProductField) => (
+    <ProductFieldInput key={f.key} field={f} values={values} options={options} error={errors[f.key]} uploading={uploading} onChange={set} onError={(m) => fail(f.key, m)} onBusy={setUploading} />
   );
-
-  const area = (key: "description" | "howToWear", label: string) => (
-    <label className="block text-sm font-medium">
-      {label}
-      <textarea value={values[key]} onChange={(e) => set(key, e.target.value)} rows={3} aria-invalid={!!errors[key]} className="field mt-1 py-2" />
-      {problem(key)}
-    </label>
-  );
-
-  const photo = (key: "image" | "notesImage", label: string) => (
-    <PhotoField
-      label={label}
-      value={values[key]}
-      error={errors[key]}
-      disabled={uploading}
-      onChange={(link) => set(key, link)}
-      onError={(message) => setErrors((e) => ({ ...e, [key]: message }))}
+  const sizeField = (size: Size, i: number, f: ProductField) => (
+    <ProductFieldInput
+      key={f.key}
+      field={f}
+      prefix={`size${size.key}-`}
+      values={size.values}
+      options={options}
+      error={errors[`size${i}.${f.key}`]}
+      uploading={uploading}
+      onChange={(key, value) => setSize(size, i, key, value)}
+      onError={(m) => fail(`size${i}.${f.key}`, m)}
       onBusy={setUploading}
     />
   );
-
-  const check = (key: "visible" | "bestSeller", label: string) => (
-    <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" checked={values[key]} onChange={(e) => set(key, e.target.checked)} className="size-5 accent-brown" />
-      {label}
-    </label>
-  );
+  const grid = "grid gap-4 sm:grid-cols-2";
 
   return (
     <form
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        startSaving(async () => {
-          const result = await saveProduct(product?.id ?? null, values);
-          if (result) setErrors(result.errors);
-        });
+        save();
       }}
       className="mt-6 max-w-3xl space-y-6"
     >
+      <div
+        role="tablist"
+        aria-label="Parts of the product"
+        className="flex flex-wrap gap-1 border-b border-line pb-3"
+        onKeyDown={(e) => {
+          const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+          if (!step) return;
+          const to = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
+          setTab(to);
+          document.getElementById(`tab-${to}`)?.focus();
+        }}
+      >
+        {tabs.map((t) => (
+          <button
+            key={t}
+            id={`tab-${t}`}
+            type="button"
+            role="tab"
+            aria-selected={t === tab}
+            aria-controls={`panel-${t}`}
+            tabIndex={t === tab ? 0 : -1}
+            onClick={() => setTab(t)}
+            className={`min-h-11 rounded-lg px-3 text-sm font-medium ${t === tab ? "bg-blush" : "hover:bg-white"}`}
+          >
+            {TABS[t]}
+            {mistakes(t) > 0 && (
+              <span className="ml-2 rounded-full bg-danger px-2 py-0.5 text-xs text-white">
+                {mistakes(t)}
+                <span className="sr-only"> to correct</span>
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
       {Object.keys(errors).length > 0 && (
         <p role="alert" className="rounded-lg border border-danger px-4 py-3 text-sm text-danger">
-          {errors.form ?? errors.slug ?? errors.id ?? "Please correct the fields marked below."}
+          {errors.form ?? errors.sizes ?? "Not saved yet. Please correct the fields marked in red."}
         </p>
       )}
 
-      <div className="card space-y-4 p-5">
-        {text("name", "Name")}
-        <label className="block text-sm font-medium">
-          Brand
-          <input list="brands" value={values.brand} onChange={(e) => set("brand", e.target.value)} className="field mt-1" />
-          <datalist id="brands">
-            {lists.brands.map((b) => (
-              <option key={b} value={b} />
+      {/* All tabs stay in the page, so nothing that is typed is lost. */}
+      {tabs.map((t) => (
+        <div key={t} id={`panel-${t}`} role="tabpanel" aria-labelledby={`tab-${t}`} hidden={t !== tab} className="space-y-6">
+          {t !== "sizes" &&
+            SECTIONS[t].map((section) => (
+              <section key={section.title} className="card space-y-4 p-5">
+                <h2 className="font-semibold">{section.title}</h2>
+                {section.fields.map(field)}
+                {t === "basic" && section.title === "Product" && product && (
+                  <p className="text-sm text-ink-soft">
+                    Link in the shop: /product/{product.slug}
+                    <br />
+                    It stays the same when you change the name, so old links keep working.
+                  </p>
+                )}
+              </section>
             ))}
-          </datalist>
-          {problem("brand")}
-        </label>
-        <fieldset className="flex flex-wrap gap-4 text-sm">
-          <legend className="mb-1 font-medium">Categories</legend>
-          {lists.categories.map((c) => (
-            <label key={c} className="flex items-center gap-2">
-              <input type="checkbox" checked={values.categories.includes(c)} onChange={(e) => set("categories", e.target.checked ? [...values.categories, c] : values.categories.filter((x) => x !== c))} className="size-5 accent-brown" />
-              {c}
-            </label>
-          ))}
-        </fieldset>
-        <label className="block text-sm font-medium">
-          Family
-          <select value={values.family} onChange={(e) => set("family", e.target.value)} className="field mt-1">
-            <option value="">None</option>
-            {lists.families.map((f) => (
-              <option key={f}>{f}</option>
-            ))}
-          </select>
-          {problem("family")}
-        </label>
-        {text("line", "Tagline")}
-        {area("description", "Description")}
-        {area("howToWear", "How to wear it")}
-        {text("top", "Top notes", "separate with commas")}
-        {text("heart", "Heart notes", "separate with commas")}
-        {text("base", "Base notes", "separate with commas")}
-      </div>
-
-      <div className="card p-5">
-        <h2 className="font-semibold">Sizes, prices and stock</h2>
-        <table className="mt-3 w-full text-left text-sm">
-          <thead className="text-ink-soft">
-            <tr>
-              <th scope="col" className="pr-2 font-medium">Size (ml)</th>
-              <th scope="col" className="pr-2 font-medium">Bottles in pack</th>
-              <th scope="col" className="pr-2 font-medium">Price (£)</th>
-              <th scope="col" className="pr-2 font-medium">Stock (empty = in stock)</th>
-              <th scope="col">
-                <span className="sr-only">Remove</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {values.sizes.map((size, i) => (
-              <tr key={i} className="align-top">
-                {(["ml", "units", "price", "stock"] as const).map((k) => (
-                  <td key={k} className="py-1 pr-2">
-                    <input value={size[k]} onChange={(e) => setSize(i, k, e.target.value)} inputMode="decimal" aria-label={`Size ${i + 1} ${k}`} className="field" />
-                    {k === "ml" && problem(`size${i}`)}
-                  </td>
-                ))}
-                <td className="py-1">
-                  <button type="button" disabled={values.sizes.length < 2} onClick={() => set("sizes", values.sizes.filter((_, j) => j !== i))} className="btn-line">
-                    Remove
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {problem("sizes")}
-        <button type="button" disabled={values.sizes.length > 5} onClick={() => set("sizes", [...values.sizes, { ml: "", units: "1", price: "", stock: "" }])} className="btn-line mt-3">
-          Add size
-        </button>
-      </div>
-
-      <div className="card space-y-6 p-5">
-        {photo("image", "Bottle photo")}
-        {photo("notesImage", "Ingredient photo (optional)")}
-      </div>
-
-      <div className="card space-y-3 p-5">
-        {check("visible", "Visible in the store")}
-        {check("bestSeller", "Best seller (listed first in the shop)")}
-      </div>
+          {t === "sizes" && (
+            <>
+              {sizes.map((size, i) => {
+                const show = (f: ProductField) => sizeField(size, i, f);
+                return (
+                  <section key={size.key} aria-label={`Size ${i + 1}`} className="card space-y-4 p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="font-semibold">Size {i + 1}</h2>
+                      <button type="button" disabled={sizes.length < 2} onClick={() => removeSize(size)} className="btn-line">
+                        Remove
+                      </button>
+                    </div>
+                    <div className={grid}>{SIZE_FIELDS.filter((f) => f.kind !== "check" && f.kind !== "picture").map(show)}</div>
+                    {size.reserved > 0 && <p className="text-sm text-ink-soft">Reserved for orders: {size.reserved}</p>}
+                    <div className="space-y-3">{SIZE_FIELDS.filter((f) => f.kind === "check").map(show)}</div>
+                    {SIZE_FIELDS.filter((f) => f.kind === "picture").map(show)}
+                    <fieldset className="space-y-4 rounded-lg border border-line bg-cream p-4">
+                      <legend className="rounded-full bg-blush px-3 text-sm font-medium">Private: customers can never see this</legend>
+                      {PRIVATE_FIELDS.map(show)}
+                    </fieldset>
+                  </section>
+                );
+              })}
+              <button
+                type="button"
+                disabled={sizes.length >= MAX_SIZES}
+                onClick={() => setSizes((all) => [...all, { key: nextKey.current++, id: null, values: emptySize(), before: {}, reserved: 0 }])}
+                className="btn-line"
+              >
+                Add size
+              </button>
+            </>
+          )}
+        </div>
+      ))}
 
       <div className="flex gap-3">
         <button type="submit" disabled={busy || uploading} className="btn">

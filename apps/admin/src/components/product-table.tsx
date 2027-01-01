@@ -6,12 +6,10 @@ import Form from "next/form";
 import { inStock, money, sizeLabel, type Product } from "@perfume/shared";
 import { deleteProduct, setVisible } from "@/lib/actions";
 
-const LOW = 5;
-
 type Filters = { q: string; brand: string; family: string; page: number };
-type Props = { products: Product[]; total: number; pages: number; filters: Filters; brands: string[]; families: string[] };
+type Props = { products: Product[]; total: number; pages: number; filters: Filters; brands: string[]; families: string[]; low: Record<string, string[]> };
 
-export function ProductTable({ products: shown, total, pages, filters, brands, families }: Props) {
+export function ProductTable({ products: shown, total, pages, filters, brands, families, low: lowSizes }: Props) {
   const link = (page: number) => `/?${new URLSearchParams({ q: filters.q, brand: filters.brand, family: filters.family, page: String(page) })}`;
   const submit = (e: React.ChangeEvent<HTMLSelectElement>) => e.currentTarget.form?.requestSubmit();
 
@@ -54,7 +52,7 @@ export function ProductTable({ products: shown, total, pages, filters, brands, f
             {shown.map((p) => {
               const counted = p.sizes.every((s) => s.stock !== null);
               const total = counted ? p.sizes.reduce((n, s) => n + (s.stock ?? 0), 0) : p.sizes.some(inStock) ? "In stock" : "Out of stock";
-              const low = p.sizes.filter((s) => s.stock !== null && s.stock < LOW);
+              const low = lowSizes[p.id] ?? [];
               return (
                 <tr key={p.id} className="border-b border-line last:border-0">
                   <td className="px-3 py-2">
@@ -75,7 +73,7 @@ export function ProductTable({ products: shown, total, pages, filters, brands, f
                     <span className="font-medium">{total}</span>
                     {low.length > 0 && (
                       <div className="mt-1 max-w-36 rounded-lg bg-danger px-2 py-0.5 text-xs text-white">
-                        Low: {low.map((s) => `${sizeLabel(s)} (${s.stock})`).join(", ")}
+                        Low: {low.join(", ")}
                       </div>
                     )}
                   </td>

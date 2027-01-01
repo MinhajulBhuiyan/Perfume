@@ -34,8 +34,6 @@ export type Lists = {
 export interface Catalog {
   find(query: Query): Promise<Found>;
   lists(): Promise<Lists>;
-  create(product: Product): Promise<void>;
-  update(product: Product): Promise<void>;
   setVisible(id: string, visible: boolean): Promise<void>;
   remove(id: string): Promise<void>;
 }

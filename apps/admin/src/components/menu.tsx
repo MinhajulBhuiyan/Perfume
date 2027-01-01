@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LISTS } from "@perfume/shared/lists";
 
-const items = [["/", "Products"], ...Object.entries(LISTS).map(([list, { title }]) => [`/lists/${list}`, title])];
+const items = [["/", "Products"], ["/inventory", "Inventory"], ...Object.entries(LISTS).map(([list, { title }]) => [`/lists/${list}`, title])];
 
 export function Menu() {
   const path = usePathname();

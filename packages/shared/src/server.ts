@@ -6,6 +6,7 @@ import { supabaseCatalog } from "./supabase.ts";
 
 export type { Catalog, Found, Lists, Query } from "./catalog.ts";
 export { createPhotoUpload } from "./supabase.ts";
+export { findStock, getProductForm, getProductOptions, lowSizes, saveProductForm, setStock } from "./product-store.ts";
 export { findItems, getChoices, getItem, ListError, mergeNotes, notesToMerge, removeItem, saveItem } from "./list-store.ts";
 
 /** For the operator panel: reads and writes. */

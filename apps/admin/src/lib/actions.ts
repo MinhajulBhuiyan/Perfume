@@ -1,10 +1,9 @@
 "use server";
 // Every action here checks the session itself: they can be called without using the pages.
-import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { adminCatalog, createPhotoUpload } from "@perfume/shared/server";
-import { parseProduct, type Errors } from "@perfume/shared/validate";
+import { adminCatalog, createPhotoUpload, ListError, saveProductForm, setStock } from "@perfume/shared/server";
+import { parseStock, type Errors, type ProductChanges } from "@perfume/shared/product-fields";
 import { endSession, loginReady, passwordMatches, requireSession, startSession } from "./session";
 
 const attempts = { failed: 0, until: 0 };
@@ -29,44 +28,42 @@ export async function logout() {
 const message = (error: unknown) => {
   const text = error instanceof Error ? error.message : "";
   // Only our own messages are shown; anything else stays in the server log.
-  if (/^(A product with|This product is|Invalid product)/.test(text)) return text;
+  if (error instanceof ListError || text.startsWith("This product is")) return text;
   console.error("Database write failed:", text);
   return "The database could not be reached. Nothing was saved. Try again.";
 };
 
-const slugify = (name: string) =>
-  name.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50);
+const isStrings = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === "string");
+const isValues = (v: unknown) => !!v && typeof v === "object" && Object.values(v).every((x) => typeof x === "string" || typeof x === "boolean" || isStrings(x));
+const isSizes = (v: unknown) =>
+  Array.isArray(v) && v.length <= 50 && v.every((s) => s && typeof s === "object" && (s.id === null || /^\d{1,15}$/.test(s.id)) && isValues(s.values));
 
-export type SaveResult = { errors: Errors };
-
-/** Add a product (id === null) or change one. */
-export async function saveProduct(id: string | null, values: Record<string, unknown>): Promise<SaveResult> {
+/** Add a product (id === null) or change one. Only what was changed is sent, so nothing else can be overwritten. */
+export async function saveProduct(id: string | null, changes: ProductChanges): Promise<Errors> {
   await requireSession();
+  if (!(id === null || typeof id === "string") || !isValues(changes?.values) || !isSizes(changes.sizes) || !isStrings(changes.removed)) return { form: "This form is out of date. Reload the page." };
   try {
-    const old = id ? (await adminCatalog.find({ ids: [id], perPage: 1 })).products[0] : undefined;
-    if (id && !old) return { errors: { form: "This product is no longer in the database." } };
-
-    let slug = old?.slug ?? "";
-    if (!old) {
-      const base = slugify(String(values.name ?? "")) || `perfume-${randomUUID().slice(0, 6)}`;
-      const taken = async (s: string) => s === "new" || (await adminCatalog.find({ slugs: [s], perPage: 1 })).total > 0;
-      slug = base;
-      for (let n = 2; await taken(slug); n++) slug = `${base}-${n}`;
-    }
-
-    const parsed = parseProduct({
-      ...values,
-      id: old?.id ?? slug,
-      slug,
-      addedOrder: old?.addedOrder ?? ((await adminCatalog.find({ sort: "newest", perPage: 1 })).products[0]?.addedOrder ?? 0) + 1,
-    });
-    if (!parsed.ok) return { errors: parsed.errors };
-    await (old ? adminCatalog.update(parsed.product) : adminCatalog.create(parsed.product));
+    const errors = await saveProductForm(id, changes);
+    if (errors) return errors;
   } catch (error) {
-    return { errors: { form: message(error) } };
+    return { form: message(error) };
   }
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   redirect("/?saved=1");
+}
+
+/** Change one stock number. "seen" is the number the person saw. Gives a message when it was not saved. */
+export async function saveStock(id: string, seen: number | null, typed: string): Promise<string | undefined> {
+  await requireSession();
+  if (typeof id !== "string" || !/^\d{1,15}$/.test(id) || !(seen === null || Number.isInteger(seen)) || typeof typed !== "string") return "This page is out of date. Reload it.";
+  let problem: string | undefined;
+  try {
+    await setStock(id, seen, parseStock(typed));
+  } catch (error) {
+    problem = typeof error === "string" ? error : message(error);
+  }
+  revalidatePath("/", "layout");
+  return problem;
 }
 
 export async function setVisible(id: string, visible: boolean) {
