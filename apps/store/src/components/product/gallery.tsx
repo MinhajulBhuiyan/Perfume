@@ -1,35 +1,32 @@
 "use client";
 
 import { useState, ViewTransition } from "react";
-import { familyImage, type Product } from "@/data/products";
-import { Photo, ProductPhoto } from "./photo";
+import type { Product } from "@/data/products";
+import { ProductPhoto } from "./photo";
+import { photoName } from "./photo-name";
 
-const views = ["Bottle", "Detail", "Scent mood"] as const;
-
+/** The chosen picture with small ones under it. */
 export function Gallery({ product }: { product: Product }) {
-  const [view, setView] = useState<(typeof views)[number]>("Bottle");
-  const picture = (v: (typeof views)[number], sizes: string, className: string, label: boolean) =>
-    v === "Scent mood" ? (
-      <Photo src={familyImage(product.family)} alt={`${product.family} mood photograph`} sizes={sizes} className={`rounded-2xl ${className}`} imageClassName="photo-warm" />
-    ) : (
-      <ProductPhoto contain={v === "Bottle"} product={product} label={label} sizes={sizes} className={`overflow-hidden rounded-2xl ${className}`} imageClassName={v === "Detail" ? "scale-[1.8]" : ""} />
-    );
+  const photos = [product.image, ...product.photos];
+  const [view, setView] = useState(0);
+  const [name] = useState(() => photoName(product.slug));
   return (
-    <div className="md:sticky md:top-22 md:self-start">
-      <ViewTransition name={`photo-${product.slug}`} share="morph" default="none">
+    <div className="min-w-0 md:sticky md:top-22 md:self-start">
+      <ViewTransition name={name} share="morph" default="none">
         <div>
           {/* The key restarts the skeleton when the view changes. */}
-          <div key={view}>{picture(view, "(min-width: 768px) 55vw, 100vw", "h-[62svh] w-full md:h-[calc(100svh-15rem)] md:min-h-96", true)}</div>
+          <ProductPhoto key={view} product={{ ...product, image: photos[view] }} sizes="(min-width: 768px) 55vw, 100vw" className="aspect-square w-full rounded-2xl md:max-h-[calc(100svh-14rem)] md:min-h-96" />
         </div>
       </ViewTransition>
-      <div className="mt-3 grid grid-cols-3 gap-3">
-        {views.map((v) => (
-          <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v} className="type-label cursor-pointer rounded-3xl max-lg:tracking-wide border border-transparent p-1.5 pb-2 transition-colors hover:border-border aria-pressed:border-foreground">
-            {picture(v, "200px", "mb-2 h-16 w-full", false)}
-            {v}
-          </button>
-        ))}
-      </div>
+      {photos.length > 1 && (
+        <div className="mt-3 flex gap-2 overflow-x-auto p-1">
+          {photos.map((image, i) => (
+            <button key={image} type="button" onClick={() => setView(i)} aria-pressed={view === i} aria-label={`Photo ${i + 1}`} className="size-18 shrink-0 cursor-pointer rounded-2xl border border-transparent p-1 transition-colors hover:border-border aria-pressed:border-foreground">
+              <ProductPhoto product={{ ...product, image }} sizes="72px" className="size-full rounded-xl" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

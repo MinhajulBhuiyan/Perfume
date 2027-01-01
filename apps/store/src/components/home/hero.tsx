@@ -17,7 +17,7 @@ const tall = getImageProps({ ...common, src: "/images/landing-tall.jpg", width: 
 export function Hero() {
   const ref = useRef<HTMLElement>(null);
   const still = useReducedMotion();
-  const count = useCatalog().products.length;
+  const { total, brands } = useCatalog();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
   // As the page moves on, the words fade.
   const opacity = useTransform(scrollYProgress, [0.12, 0.6], [1, 0]);
@@ -34,12 +34,12 @@ export function Hero() {
         <motion.div className={s.copy} style={still ? undefined : { opacity }}>
           <div className={s.words}>
             <h1 className="type-hero">Oud, rose, cedar and sea salt.</h1>
-            <p>{inWords(count)} {count === 1 ? "perfume" : "perfumes"} in four scent families, in 30, 50 and 100 ml bottles.</p>
+            {total > 0 && <p>{inWords(total)} {total === 1 ? "perfume" : "perfumes"}{brands.length > 0 && ` from ${brands.length} ${brands.length === 1 ? "brand" : "brands"}`}.</p>}
             <div className={s.actions}>
               <Link href="/shop" className="btn btn-solid">
                 Shop perfumes <ArrowRight className="size-4" />
               </Link>
-              <a href="#notes" className="btn btn-line">Explore the notes</a>
+              <Link href="/brands" className="btn btn-line">Browse brands</Link>
             </div>
           </div>
         </motion.div>

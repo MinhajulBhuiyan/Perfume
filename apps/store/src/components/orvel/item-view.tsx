@@ -4,26 +4,25 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { brand } from "@/config/brand";
-import { allNotes, isRemote, money, photoFrame, productImage, type Product } from "@/data/products";
-import { useCatalog } from "@/components/catalog";
+import { allNotes, inStock, isRemote, maxQty, money, packName, shortName, sizeLabel, type Product } from "@/data/products";
 import { useCart } from "@/lib/cart";
 import { ease, type Layout } from "./layout";
 import s from "./orvel.module.css";
 
-type Props = { L: Layout; product: Product; still: boolean; onSwitch: (slug: string) => void; onBack: () => void };
+type Props = { L: Layout; product: Product; others: Product[]; still: boolean; onSwitch: (slug: string) => void; onBack: () => void };
 
 /** The large product view: text column, and one big bottle with its name curved over it. */
-export function ItemView({ L, product, still, onSwitch, onBack }: Props) {
+export function ItemView({ L, product, others, still, onSwitch, onBack }: Props) {
   const { W, H, u, X, mode, side } = L;
   const wide = mode === "wide";
   const add = useCart((c) => c.add);
-  const { products } = useCatalog();
-  const [picked, setPicked] = useState<{ slug: string; ml: number } | null>(null);
-  const usual = [product.sizes[1], ...product.sizes].find((z) => z && z.stock > 0) ?? product.sizes[0];
-  const size = (picked?.slug === product.slug && product.sizes.find((z) => z.ml === picked.ml)) || usual;
-  const { ml, price, stock } = size;
-  const inBag = useCart((c) => c.lines.find((l) => l.slug === product.slug && l.ml === ml)?.qty ?? 0);
+  const [picked, setPicked] = useState<{ slug: string; size: string } | null>(null);
+  const usual = [product.sizes[1], ...product.sizes].find((z) => z && inStock(z)) ?? product.sizes[0];
+  const size = (picked?.slug === product.slug && product.sizes.find((z) => sizeLabel(z) === picked.size)) || usual;
+  const { ml, units, price } = size;
+  const title = shortName(product).toUpperCase();
+  const notes = allNotes(product);
+  const inBag = useCart((c) => c.lines.find((l) => l.slug === product.slug && l.ml === ml && (l.units ?? 1) === units)?.qty ?? 0);
 
   const w = wide ? 737 * u : W * (mode === "tablet" ? 0.58 : 0.7);
   const h = wide ? 1112 * u : w * 1.46;
@@ -35,8 +34,7 @@ export function ItemView({ L, product, still, onSwitch, onBack }: Props) {
   const d = `M${w / 2},${h / 2 + ry}A${rx},${ry} 0 1 1 ${w / 2},${h / 2 - ry}A${rx},${ry} 0 1 1 ${w / 2},${h / 2 + ry}`;
   // Fit the name into just under half of the ellipse. Cinzel capitals average about .68em.
   const length = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
-  const nameSize = Math.max(11, Math.min((wide ? 74 : 38) * (wide ? u : W / 390), w * 0.115, (length * 0.46) / (product.name.length * 0.72)));
-  const frame = photoFrame(product);
+  const nameSize = Math.max(11, Math.min((wide ? 74 : 38) * (wide ? u : W / 390), w * 0.115, (length * 0.46) / (title.length * 0.72)));
   const colWidth = Math.max(265, 400 * u);
   const thumb = wide ? Math.min(Math.max(36, 75 * u), (colWidth - 60) / 5) : Math.min(56, (W - 2 * side - 56) / 5);
   const t = (duration: number, delay = 0, curve = ease.soft) => (still ? { duration: 0 } : { duration, delay, ease: curve });
@@ -52,8 +50,8 @@ export function ItemView({ L, product, still, onSwitch, onBack }: Props) {
       >
         <AnimatePresence mode="wait">
           <motion.div key={product.slug} className={s.bigTurn} initial={{ scaleY: 0.2 }} animate={{ scaleY: 1 }} exit={{ scaleY: 0.012 }} transition={t(0.3)}>
-            <span className={s.disc} style={{ background: frame.tint }}>
-              <Image src={productImage(product)} unoptimized={isRemote(productImage(product))} alt={`Sample photograph, not the actual ${product.name} bottle`} fill sizes={wide ? "55vw" : "80vw"} preload style={{ transform: frame.transform }} />
+            <span className={s.disc}>
+              <Image src={product.image} unoptimized={isRemote(product.image)} alt={product.name} fill sizes={wide ? "55vw" : "80vw"} preload />
             </span>
           </motion.div>
         </AnimatePresence>
@@ -63,7 +61,7 @@ export function ItemView({ L, product, still, onSwitch, onBack }: Props) {
           </defs>
           <text style={{ fontSize: nameSize }} textAnchor="middle">
             <motion.textPath key={product.slug} href="#orvel-big" initial={{ startOffset: "0%" }} animate={{ startOffset: "50%" }} transition={t(0.95, 0.3, ease.arc)}>
-              {product.name.toUpperCase()}
+              {title}
             </motion.textPath>
           </text>
         </svg>
@@ -81,48 +79,54 @@ export function ItemView({ L, product, still, onSwitch, onBack }: Props) {
         transition={t(0.38, 0.42)}
       >
         <p className={s.path}>
-          {product.family} * {allNotes(product)[0]} * {brand.name}
+          {[product.family, notes[0], product.brand].filter(Boolean).join(" * ")}
         </p>
         <div className={s.row}>
           <p className={s.price} style={{ fontSize: wide ? Math.max(30, 56 * u) : 40 }} aria-live="polite">
             {money(price)}
           </p>
-          <button type="button" className={s.add} disabled={inBag >= stock} onClick={() => add(product, ml)}>
-            {stock < 1 ? "Out of stock" : inBag >= stock ? "All in your bag" : "Add to cart"}
+          <button type="button" className={s.add} disabled={!inStock(size) || inBag >= maxQty(size)} onClick={() => add(product, ml, units)}>
+            {!inStock(size) ? "Out of stock" : inBag >= maxQty(size) ? "All in your bag" : "Add to cart"}
           </button>
         </div>
-        <p className={s.tbc}>Price to be confirmed · Sample image</p>
+        {units > 1 && <p className={s.tbc}>Price for the {packName(product, size)}, not for one bottle.</p>}
         <h3>Select size</h3>
         <div className={s.sizes} role="group" aria-label="Size">
           {product.sizes.map((z) => (
-            <button key={z.ml} type="button" aria-pressed={z.ml === ml} disabled={z.stock < 1} onClick={() => setPicked({ slug: product.slug, ml: z.ml })}>
-              {z.ml} ml{z.stock < 1 && " · Out of stock"}
+            <button key={sizeLabel(z)} type="button" aria-pressed={z === size} disabled={!inStock(z)} onClick={() => setPicked({ slug: product.slug, size: sizeLabel(z) })}>
+              {sizeLabel(z)}{!inStock(z) && " · Out of stock"}
             </button>
           ))}
         </div>
-        <hr />
-        <h3>Notes</h3>
-        <p className={s.notes}>
-          {allNotes(product).map((n) => (
-            <span key={n}>{n}</span>
-          ))}
-        </p>
-        <hr />
-        <p className={s.copy}>{product.description}</p>
+        {notes.length > 0 && (
+          <>
+            <hr />
+            <h3>Notes</h3>
+            <p className={s.notes}>
+              {notes.map((n, i) => (
+                <span key={i}>{n}</span>
+              ))}
+            </p>
+          </>
+        )}
+        {product.description && (
+          <>
+            <hr />
+            <p className={s.copy}>{product.description}</p>
+          </>
+        )}
         <div className={s.thumbs} role="group" aria-label="Other scents">
-          {products
+          {others
             .filter((p) => p.slug !== product.slug)
             .slice(0, 5)
             .map((p) => (
-              <button key={p.slug} type="button" aria-label={p.name} style={{ width: thumb, height: (thumb * 107) / 75, background: photoFrame(p).tint }} onClick={() => onSwitch(p.slug)}>
+              <button key={p.slug} type="button" aria-label={p.name} style={{ width: thumb, height: (thumb * 107) / 75 }} onClick={() => onSwitch(p.slug)}>
                 <span>
-                  <Image src={productImage(p)} unoptimized={isRemote(productImage(p))} alt="" fill sizes="80px" style={{ transform: photoFrame(p).transform }} />
+                  <Image src={p.image} unoptimized={isRemote(p.image)} alt="" fill sizes="80px" />
                 </span>
               </button>
             ))}
         </div>
-        <h3 className={s.accent}>Delivery</h3>
-        <p className={s.copy}>To be confirmed with the company before launch.</p>
         <Link className={s.more} href={`/product/${product.slug}`}>
           Full details
         </Link>

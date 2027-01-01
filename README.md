@@ -1,6 +1,6 @@
-# Sporshiya: design prototype
+# Sporshiya
 
-A clickable design prototype. The brand, products, prices and images are placeholders.
+An online perfume shop. Products, prices, brands and categories come from the database.
 
 ## Structure
     apps/store/       the customer website
@@ -17,28 +17,31 @@ One repository, npm workspaces and one lock file at the root.
 
 To run one app only, add `-w @perfume/store` or `-w @perfume/admin`.
 
-## Product data (temporary: a Google Sheet)
-Both apps read and write through `packages/shared`. The Sheet has two tabs, `Products` and `Sizes`.
-The store shows a change within 30 seconds. If the Sheet cannot be reached it shows the built-in products.
+## Product data (Supabase)
+Both apps read and write through `packages/shared`. Tables and access rules: `supabase/migrations/`.
+Photos uploaded in the operator panel go to the `product-photos` bucket.
+If the database cannot be reached, the store shows "Please try again".
 
-Set up once:
+Set up once (the `.env.example` files list the values; `.env.local` files are ignored by Git):
 
-    npm run setup-env -- <service-account-key.json> <sheet-id>   # writes both .env.local files
-    npm run seed                                                 # creates and fills the tabs; never overwrites
+1. Fill `apps/store/.env.local` and `apps/admin/.env.local`, including `ADMIN_PASSWORD`.
+2. Fill `.env.local` in the root, then run `npm run db:setup`. It runs the migration files that have not run yet, and never overwrites products. `npm run backup` saves all data and pictures to `Desktop/Sporshiya-backups`.
 
-Then set `ADMIN_PASSWORD` in `apps/admin/.env.local` and restart. Never commit the key or `.env.local`.
+On Vercel, add the same values to each project's environment variables.
 
 ## Store screens
 - `/` home
 - `/shop` search, filters, sorting
-- `/product/amber-vigil` product page and cart
+- `/brands` all brands
+- `/product/<name>` product page and cart
 
 The site is light only.
 
 ## What to change
-- Products: in the operator panel (or the Sheet). Built-in stand-ins: `packages/shared/src/products.ts`
-- Brand name, WhatsApp number: `apps/store/src/config/brand.ts`
+- Products: in the operator panel
+- Brands, countries, cities, families, notes, product types and collections: in the operator panel. A renamed or merged name is remembered, so the import does not bring it back
+- Brand name, WhatsApp number (the button is hidden while it is empty): `apps/store/src/config/brand.ts`
 - Colours, type scale and buttons: `apps/store/src/app/globals.css`; fonts: `apps/store/src/app/layout.tsx`. The ORVEL section keeps its own in `apps/store/src/components/orvel`
-- Photos: `apps/store/public/images`, with sources and replacement steps in `apps/store/IMAGE_CREDITS.md`
+- Home page photo: `apps/store/public/images`, with its source in `apps/store/IMAGE_CREDITS.md`
 
-Not included: payments, checkout, accounts, stock, wholesale forms, About and Contact.
+Not included: payments, checkout, accounts, stock, About and Contact.

@@ -4,8 +4,12 @@
   "private": true,
   "exports": {
     ".": "./src/products.ts",
+    "./lists": "./src/lists.ts",
     "./validate": "./src/validate.ts",
     "./server": "./src/server.ts"
   },
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0"
+  }
 }

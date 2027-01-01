@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import { isRemote, photoFrame, productImage, type Product } from "@/data/products";
+import { isRemote, type Product } from "@/data/products";
 
 type Props = {
   src: string;
@@ -32,28 +32,7 @@ export function Photo({ src, alt, sizes, className, imageClassName, style }: Pro
   );
 }
 
-export function ProductPhoto({
-  product,
-  label = true,
-  contain = false,
-  ...props
-}: Omit<Props, "src" | "alt"> & { product: Product; label?: boolean; contain?: boolean }) {
-  const sample = !product.ownPhoto;
-  return (
-    <span className={cn("relative block", props.className)}>
-      <Photo
-        {...props}
-        className="h-full w-full rounded-[inherit]"
-        style={{ backgroundColor: photoFrame(product).tint }}
-        imageClassName={cn(contain && "object-contain", props.imageClassName)}
-        src={productImage(product)}
-        alt={sample ? `Sample photograph, not the actual ${product.name} bottle` : `${product.name} bottle`}
-      />
-      {label && sample && (
-        <span className="pointer-events-none type-small absolute bottom-2 left-1.5 rounded-full bg-background px-2 sm:bottom-3 sm:left-3 sm:px-3 py-0.5 whitespace-nowrap text-foreground">
-          Sample image
-        </span>
-      )}
-    </span>
-  );
+/** A product's own photo: the whole bottle, on white. */
+export function ProductPhoto({ product, imageClassName, ...props }: Omit<Props, "src" | "alt" | "style"> & { product: Product }) {
+  return <Photo {...props} src={product.image} alt={product.name} style={{ backgroundColor: "#fff" }} imageClassName={cn("object-contain", imageClassName)} />;
 }

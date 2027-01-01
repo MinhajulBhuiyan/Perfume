@@ -1,18 +1,22 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { families, HOW_TO_WEAR, storePhotos, type Product } from "@perfume/shared";
+import type { Product } from "@perfume/shared";
+import type { Lists } from "@perfume/shared/server";
 import type { Errors } from "@perfume/shared/validate";
 import { saveProduct } from "@/lib/actions";
+import { PhotoField } from "./photo-field";
 
 const start = (p?: Product) => ({
   name: p?.name ?? "",
-  family: p?.family ?? "Oud",
+  family: p?.family ?? "",
+  brand: p?.brand ?? "",
+  categories: p?.categories ?? [],
+  photos: p?.photos ?? [],
   line: p?.line ?? "",
   description: p?.description ?? "",
-  howToWear: p?.howToWear ?? HOW_TO_WEAR,
+  howToWear: p?.howToWear ?? "",
   top: p?.notes.top.join(", ") ?? "",
   heart: p?.notes.heart.join(", ") ?? "",
   base: p?.notes.base.join(", ") ?? "",
@@ -20,27 +24,28 @@ const start = (p?: Product) => ({
   notesImage: p?.notesImage ?? "",
   visible: p?.visible ?? true,
   bestSeller: p?.bestSeller ?? false,
-  ownPhoto: p?.ownPhoto ?? false,
-  sizes: (p?.sizes ?? [{ ml: 30 }, { ml: 50 }, { ml: 100 }]).map((s) => ({
+  sizes: (p?.sizes ?? [{ ml: 100, units: 1 }]).map((s) => ({
     ml: String(s.ml),
+    units: String(s.units),
     price: "price" in s ? String(s.price) : "",
-    stock: "stock" in s ? String(s.stock) : "",
+    stock: "stock" in s && s.stock !== null ? String(s.stock) : "",
   })),
 });
 
 type Values = ReturnType<typeof start>;
 
-export function ProductForm({ product, storeUrl }: { product?: Product; storeUrl: string }) {
+export function ProductForm({ product, lists }: { product?: Product; lists: Lists }) {
   const [values, setValues] = useState(() => start(product));
   const [errors, setErrors] = useState<Errors>({});
   const [busy, startSaving] = useTransition();
+  const [uploading, setUploading] = useState(false);
 
   // Changing a field clears its old error.
   const set = <K extends keyof Values>(key: K, value: Values[K]) => {
     setValues((v) => ({ ...v, [key]: value }));
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== key)));
   };
-  const setSize = (i: number, key: "ml" | "price" | "stock", value: string) =>
+  const setSize = (i: number, key: "ml" | "units" | "price" | "stock", value: string) =>
     set("sizes", values.sizes.map((s, j) => (j === i ? { ...s, [key]: value } : s)));
 
   const problem = (key: string) =>
@@ -67,40 +72,19 @@ export function ProductForm({ product, storeUrl }: { product?: Product; storeUrl
     </label>
   );
 
-  const photo = (key: "image" | "notesImage", label: string, choices: string[]) => {
-    const value = values[key];
-    const src = value.startsWith("/") ? storeUrl + value : value;
-    return (
-      <fieldset>
-        <legend className="text-sm font-medium">{label}</legend>
-        <div className="mt-2 flex flex-wrap items-start gap-4">
-          <div className="grid h-40 w-32 shrink-0 place-items-center overflow-hidden rounded-lg bg-blush text-center text-xs text-ink-soft">
-            {/^(https:\/\/|\/images\/)/.test(value) ? (
-              <Image key={src} src={src} alt={`Preview of the ${label.toLowerCase()}`} width={128} height={160} unoptimized className="h-full w-full object-cover" />
-            ) : (
-              "No photo"
-            )}
-          </div>
-          <div className="min-w-0 flex-1 space-y-3">
-            <div className="flex flex-wrap gap-2">
-              {choices.map((c) => (
-                <button key={c} type="button" aria-pressed={value === c} aria-label={`Use ${c.split("/").pop()}`} title={c.split("/").pop()} onClick={() => set(key, c)} className="overflow-hidden rounded-lg border-2 border-transparent aria-pressed:border-brown">
-                  <Image src={storeUrl + c} alt="" width={44} height={56} unoptimized className="h-14 w-11 bg-blush object-cover" />
-                </button>
-              ))}
-            </div>
-            <label className="block text-sm">
-              Or paste an image link
-              <input value={value} onChange={(e) => set(key, e.target.value.trim())} placeholder="https://" aria-invalid={!!errors[key]} className="field mt-1" />
-            </label>
-            {problem(key)}
-          </div>
-        </div>
-      </fieldset>
-    );
-  };
+  const photo = (key: "image" | "notesImage", label: string) => (
+    <PhotoField
+      label={label}
+      value={values[key]}
+      error={errors[key]}
+      disabled={uploading}
+      onChange={(link) => set(key, link)}
+      onError={(message) => setErrors((e) => ({ ...e, [key]: message }))}
+      onBusy={setUploading}
+    />
+  );
 
-  const check = (key: "visible" | "bestSeller" | "ownPhoto", label: string) => (
+  const check = (key: "visible" | "bestSeller", label: string) => (
     <label className="flex items-center gap-2 text-sm">
       <input type="checkbox" checked={values[key]} onChange={(e) => set(key, e.target.checked)} className="size-5 accent-brown" />
       {label}
@@ -128,10 +112,30 @@ export function ProductForm({ product, storeUrl }: { product?: Product; storeUrl
       <div className="card space-y-4 p-5">
         {text("name", "Name")}
         <label className="block text-sm font-medium">
+          Brand
+          <input list="brands" value={values.brand} onChange={(e) => set("brand", e.target.value)} className="field mt-1" />
+          <datalist id="brands">
+            {lists.brands.map((b) => (
+              <option key={b} value={b} />
+            ))}
+          </datalist>
+          {problem("brand")}
+        </label>
+        <fieldset className="flex flex-wrap gap-4 text-sm">
+          <legend className="mb-1 font-medium">Categories</legend>
+          {lists.categories.map((c) => (
+            <label key={c} className="flex items-center gap-2">
+              <input type="checkbox" checked={values.categories.includes(c)} onChange={(e) => set("categories", e.target.checked ? [...values.categories, c] : values.categories.filter((x) => x !== c))} className="size-5 accent-brown" />
+              {c}
+            </label>
+          ))}
+        </fieldset>
+        <label className="block text-sm font-medium">
           Family
-          <select value={values.family} onChange={(e) => set("family", e.target.value as Values["family"])} className="field mt-1">
-            {families.map((f) => (
-              <option key={f.name}>{f.name}</option>
+          <select value={values.family} onChange={(e) => set("family", e.target.value)} className="field mt-1">
+            <option value="">None</option>
+            {lists.families.map((f) => (
+              <option key={f}>{f}</option>
             ))}
           </select>
           {problem("family")}
@@ -150,8 +154,9 @@ export function ProductForm({ product, storeUrl }: { product?: Product; storeUrl
           <thead className="text-ink-soft">
             <tr>
               <th scope="col" className="pr-2 font-medium">Size (ml)</th>
+              <th scope="col" className="pr-2 font-medium">Bottles in pack</th>
               <th scope="col" className="pr-2 font-medium">Price (£)</th>
-              <th scope="col" className="pr-2 font-medium">Stock</th>
+              <th scope="col" className="pr-2 font-medium">Stock (empty = in stock)</th>
               <th scope="col">
                 <span className="sr-only">Remove</span>
               </th>
@@ -160,7 +165,7 @@ export function ProductForm({ product, storeUrl }: { product?: Product; storeUrl
           <tbody>
             {values.sizes.map((size, i) => (
               <tr key={i} className="align-top">
-                {(["ml", "price", "stock"] as const).map((k) => (
+                {(["ml", "units", "price", "stock"] as const).map((k) => (
                   <td key={k} className="py-1 pr-2">
                     <input value={size[k]} onChange={(e) => setSize(i, k, e.target.value)} inputMode="decimal" aria-label={`Size ${i + 1} ${k}`} className="field" />
                     {k === "ml" && problem(`size${i}`)}
@@ -176,15 +181,14 @@ export function ProductForm({ product, storeUrl }: { product?: Product; storeUrl
           </tbody>
         </table>
         {problem("sizes")}
-        <button type="button" disabled={values.sizes.length > 3} onClick={() => set("sizes", [...values.sizes, { ml: "", price: "", stock: "" }])} className="btn-line mt-3">
+        <button type="button" disabled={values.sizes.length > 5} onClick={() => set("sizes", [...values.sizes, { ml: "", units: "1", price: "", stock: "" }])} className="btn-line mt-3">
           Add size
         </button>
       </div>
 
       <div className="card space-y-6 p-5">
-        {photo("image", "Bottle photo", storePhotos.bottle)}
-        {photo("notesImage", "Ingredient photo (optional)", storePhotos.notes)}
-        {check("ownPhoto", "This is our own product photo (removes the “Sample image” label)")}
+        {photo("image", "Bottle photo")}
+        {photo("notesImage", "Ingredient photo (optional)")}
       </div>
 
       <div className="card space-y-3 p-5">
@@ -193,7 +197,7 @@ export function ProductForm({ product, storeUrl }: { product?: Product; storeUrl
       </div>
 
       <div className="flex gap-3">
-        <button type="submit" disabled={busy} className="btn">
+        <button type="submit" disabled={busy || uploading} className="btn">
           {busy ? "Saving…" : "Save product"}
         </button>
         <Link href="/" className="btn-line">

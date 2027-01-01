@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { brand } from "@/config/brand";
-import { families, fromPrice, money, searchProducts } from "@/data/products";
+import { fromPrice, money, packName, shortName, type Product } from "@/data/products";
 import { useCatalog } from "@/components/catalog";
+import { searchShop } from "@/lib/actions";
 import { useCart } from "@/lib/cart";
 import { ProductPhoto } from "@/components/product/photo";
 
@@ -14,13 +15,28 @@ const fullScreen =
   "top-0 left-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-y-auto rounded-none bg-background p-0 ring-0 sm:max-w-none";
 
 export function Header() {
+  const { categories } = useCatalog();
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState("");
   const setCartOpen = useCart((s) => s.setOpen);
   const count = useCart((s) => s.lines.reduce((n, l) => n + l.qty, 0));
-  const { products } = useCatalog();
-  const results = searchProducts(products, query).slice(0, 4);
+  const [found, setFound] = useState<{ query: string; products: Product[]; total: number }>({ query: "", products: [], total: 0 });
+  const results = found.products;
+  // Ask the database shortly after the customer stops typing.
+  useEffect(() => {
+    if (!search) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      searchShop(query)
+        .then((r) => current && setFound({ query, ...r }))
+        .catch(() => {});
+    }, query ? 250 : 0);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [search, query]);
   const close = () => {
     setMenu(false);
     setSearch(false);
@@ -36,6 +52,9 @@ export function Header() {
             </button>
             <Link href="/shop" className="link type-label hidden md:block">
               Shop
+            </Link>
+            <Link href="/brands" className="link type-label hidden md:block">
+              Brands
             </Link>
           </div>
           <Link href="/" className="type-h3 whitespace-nowrap">
@@ -67,7 +86,7 @@ export function Header() {
             </DialogClose>
           </div>
           <nav className="shell flex flex-1 flex-col justify-center gap-1 py-6">
-            {[{ label: "Home", href: "/" }, { label: "All perfumes", href: "/shop" }, ...families.map((f) => ({ label: f.name, href: `/shop?family=${f.name}` }))].map(
+            {[{ label: "Home", href: "/" }, { label: "All perfumes", href: "/shop" }, { label: "Brands", href: "/brands" }, ...categories.map((c) => ({ label: c, href: `/shop?category=${encodeURIComponent(c)}` }))].map(
               (item, i) => (
                 <Link
                   key={item.href}
@@ -88,14 +107,14 @@ export function Header() {
       <Dialog open={search} onOpenChange={setSearch}>
         <DialogContent showCloseButton={false} className={fullScreen}>
           <DialogTitle className="sr-only">Search perfumes</DialogTitle>
-          <DialogDescription className="sr-only">Search by name, family or scent note</DialogDescription>
+          <DialogDescription className="sr-only">Search by name or brand</DialogDescription>
           <div className="shell flex items-center gap-3 border-b py-4 sm:py-6">
             <input
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Try oud, rose or bergamot"
-              aria-label="Search by name, family or note"
+              placeholder="Try a name or brand"
+              aria-label="Search by name or brand"
               className="field w-full min-w-0 max-sm:px-3.5"
             />
             <DialogClose className="icon-btn max-sm:-mr-2.5" aria-label="Close search">
@@ -104,15 +123,15 @@ export function Header() {
           </div>
           <div className="shell py-8">
             <p className="eyebrow mb-5" aria-live="polite">
-              {query ? `${searchProducts(products, query).length} found` : "Popular now"}
+              {found.query !== query ? "Searching…" : query ? `${found.total} found` : "New arrivals"}
             </p>
             <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               {results.map((p) => (
                 <li key={p.slug}>
                   <Link href={`/product/${p.slug}`} onClick={close} className="group block">
-                    <ProductPhoto product={p} sizes="(min-width: 1024px) 25vw, 50vw" className="aspect-[4/5] overflow-hidden rounded-2xl" imageClassName="group-hover:scale-[1.04]" />
-                    <span className="type-h3 mt-3 block">{p.name}</span>
-                    <span className="type-small text-muted-foreground">From {money(fromPrice(p))}</span>
+                    <ProductPhoto product={p} sizes="(min-width: 1024px) 25vw, 50vw" className="aspect-square overflow-hidden rounded-2xl" imageClassName="group-hover:scale-[1.04]" />
+                    <span className="type-h3 mt-3 block !text-xl">{shortName(p)}</span>
+                    <span className="type-small text-muted-foreground">{p.brand} · {money(fromPrice(p))}{p.sizes[0].units > 1 && ` for the ${packName(p, p.sizes[0])}`}</span>
                   </Link>
                 </li>
               ))}

@@ -52,3 +52,7 @@ CLAUDE.local.md
 *.key
 maison-noor-*.json
 *service-account*.json
+
+# Client catalogues: trade prices, never commit
+shared PDF directory/
+Shared Folder/

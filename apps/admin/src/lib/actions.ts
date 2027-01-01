@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { adminCatalog } from "@perfume/shared/server";
+import { adminCatalog, createPhotoUpload } from "@perfume/shared/server";
 import { parseProduct, type Errors } from "@perfume/shared/validate";
 import { endSession, loginReady, passwordMatches, requireSession, startSession } from "./session";
 
@@ -29,9 +29,9 @@ export async function logout() {
 const message = (error: unknown) => {
   const text = error instanceof Error ? error.message : "";
   // Only our own messages are shown; anything else stays in the server log.
-  if (/^(A product with|This product is|Invalid product|The Sheet is missing)/.test(text)) return text;
-  console.error("Google Sheet write failed:", text);
-  return "The Google Sheet could not be reached. Nothing was saved. Try again.";
+  if (/^(A product with|This product is|Invalid product)/.test(text)) return text;
+  console.error("Database write failed:", text);
+  return "The database could not be reached. Nothing was saved. Try again.";
 };
 
 const slugify = (name: string) =>
@@ -43,23 +43,22 @@ export type SaveResult = { errors: Errors };
 export async function saveProduct(id: string | null, values: Record<string, unknown>): Promise<SaveResult> {
   await requireSession();
   try {
-    const { products } = await adminCatalog.list();
-    const old = id ? products.find((p) => p.id === id) : undefined;
-    if (id && !old) return { errors: { form: "This product is no longer in the Sheet." } };
+    const old = id ? (await adminCatalog.find({ ids: [id], perPage: 1 })).products[0] : undefined;
+    if (id && !old) return { errors: { form: "This product is no longer in the database." } };
 
     let slug = old?.slug ?? "";
     if (!old) {
       const base = slugify(String(values.name ?? "")) || `perfume-${randomUUID().slice(0, 6)}`;
-      const taken = new Set(["new", ...products.flatMap((p) => [p.id, p.slug])]);
+      const taken = async (s: string) => s === "new" || (await adminCatalog.find({ slugs: [s], perPage: 1 })).total > 0;
       slug = base;
-      for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+      for (let n = 2; await taken(slug); n++) slug = `${base}-${n}`;
     }
 
     const parsed = parseProduct({
       ...values,
       id: old?.id ?? slug,
       slug,
-      addedOrder: old?.addedOrder ?? Math.max(0, ...products.map((p) => p.addedOrder)) + 1,
+      addedOrder: old?.addedOrder ?? ((await adminCatalog.find({ sort: "newest", perPage: 1 })).products[0]?.addedOrder ?? 0) + 1,
     });
     if (!parsed.ok) return { errors: parsed.errors };
     await (old ? adminCatalog.update(parsed.product) : adminCatalog.create(parsed.product));
@@ -92,4 +91,19 @@ export async function deleteProduct(id: string) {
   }
   revalidatePath("/");
   if (problem) redirect(`/?error=${encodeURIComponent(problem)}`);
+}
+
+const photoTypes = { "image/webp": "webp", "image/jpeg": "jpg", "image/png": "png" } as const;
+
+/** Where the browser may upload one photo. The file goes straight to storage, not through this server. */
+export async function startPhotoUpload(type: string) {
+  await requireSession();
+  const extension = photoTypes[type as keyof typeof photoTypes];
+  if (!extension) return { error: "Choose a JPG, PNG or WebP photo." };
+  try {
+    return await createPhotoUpload(extension);
+  } catch (error) {
+    console.error("Photo upload failed:", error instanceof Error ? error.message : "");
+    return { error: "The photo could not be uploaded. Try again." };
+  }
 }

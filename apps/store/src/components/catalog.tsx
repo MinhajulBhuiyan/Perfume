@@ -1,15 +1,17 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { Product } from "@/data/products";
 
-type Catalog = { products: Product[]; live: boolean };
+type Catalog = {
+  brands: string[];
+  categories: string[];
+  total: number; // how many products the shop sells
+};
 
-const CatalogContext = createContext<Catalog>({ products: [], live: false });
+const CatalogContext = createContext<Catalog>({ brands: [], categories: [], total: 0 });
 
 export const CatalogProvider = ({ children, ...value }: Catalog & { children: React.ReactNode }) => (
   <CatalogContext value={value}>{children}</CatalogContext>
 );
 
-/** The visible products, as last read by the server. */
 export const useCatalog = () => useContext(CatalogContext);

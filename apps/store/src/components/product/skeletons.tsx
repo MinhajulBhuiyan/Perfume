@@ -1,3 +1,9 @@
+"use client";
+
+import { useState, ViewTransition } from "react";
+import { useParams } from "next/navigation";
+import { lastCard, photoName } from "./photo-name";
+
 const bar = "animate-pulse rounded-2xl bg-blush";
 
 export function ShopSkeleton() {
@@ -17,9 +23,15 @@ export function ShopSkeleton() {
 }
 
 export function ProductSkeleton() {
+  const { slug } = useParams<{ slug?: string }>();
+  // The picture of the card that was clicked, so it can grow into its place while the page loads.
+  const [card] = useState(lastCard);
+  const known = !!slug && card.slug === slug;
   return (
     <div className="shell grid gap-10 pt-24 pb-20 md:grid-cols-[1.15fr_1fr]" role="status" aria-label="Loading perfume">
-      <div className={`${bar} h-[62svh]`} />
+      <ViewTransition name={known ? photoName(slug) : undefined} share="morph" default="none">
+        <div className={`${known ? "rounded-2xl bg-white bg-contain bg-center bg-no-repeat" : bar} aspect-square w-full md:max-h-[calc(100svh-14rem)] md:min-h-96`} style={known ? { backgroundImage: `url("${card.image}")` } : undefined} />
+      </ViewTransition>
       <div className="space-y-5 md:py-8">
         <div className={`${bar} h-16 w-3/4`} />
         <div className={`${bar} h-24 w-full`} />

@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { animate, motion, useIsPresent, type Transition, type Variants } from "motion/react";
-import { fromPrice, isRemote, money, noteImage, photoFrame, productImage, type Product } from "@/data/products";
+import { fromPrice, isRemote, money, packName, shortName, type Product } from "@/data/products";
 import { QuickView } from "@/components/product/quick-view";
 import { ease, type Layout, type Rect } from "./layout";
 import s from "./orvel.module.css";
@@ -43,7 +43,8 @@ export function Oval({ L, product, rect, side = 0, variants, transition, still, 
   const d = `M${w / 2},${h / 2 + ry}A${rx},${ry} 0 1 1 ${w / 2},${h / 2 - ry}A${rx},${ry} 0 1 1 ${w / 2},${h / 2 + ry}`;
   const nameSize = Math.max(11, Math.min(38 * u, w * (L.mode === "wide" ? 0.16 : L.mode === "tablet" ? 0.1 : 0.13)));
   const famSize = Math.max(11, 15 * u);
-  const frame = photoFrame(product);
+  // Turned over: the ingredients, or else a second picture of the product.
+  const back = product.notesImage || product.photos[0] || product.image;
 
   const place = (p: number) => {
     progress.current = p;
@@ -91,7 +92,7 @@ export function Oval({ L, product, rect, side = 0, variants, transition, still, 
       }
     >
       From {money(fromPrice(product))}
-      <small>to be confirmed</small>
+      {product.sizes[0].units > 1 && <small>for the {packName(product, product.sizes[0])}</small>}
     </span>
   );
 
@@ -110,7 +111,7 @@ export function Oval({ L, product, rect, side = 0, variants, transition, still, 
         ref={button}
         type="button"
         className={s.ovalButton}
-        aria-label={`${product.name}, from ${money(fromPrice(product))}, price to be confirmed`}
+        aria-label={`${product.name}, from ${money(fromPrice(product))}`}
         onPointerDown={(e) => (touch.current = e.pointerType === "touch")}
         onPointerEnter={(e) => e.pointerType === "mouse" && setOn(true)}
         onPointerLeave={(e) => e.pointerType === "mouse" && setOn(false)}
@@ -123,9 +124,9 @@ export function Oval({ L, product, rect, side = 0, variants, transition, still, 
           touch.current = false;
         }}
       >
-        <span ref={disc} className={s.disc} style={{ background: frame.tint }}>
-          <Image src={productImage(product)} unoptimized={isRemote(productImage(product))} alt="" fill sizes="(max-width: 600px) 50vw, 25vw" style={{ transform: frame.transform, visibility: face ? "hidden" : undefined }} />
-          <Image src={noteImage(product)} unoptimized={isRemote(noteImage(product))} alt="" fill sizes="(max-width: 600px) 50vw, 25vw" style={{ transform: product.notesImage ? "translateY(2%) scale(1.04)" : frame.transform, visibility: face ? "visible" : "hidden" }} />
+        <span ref={disc} className={s.disc}>
+          <Image src={product.image} unoptimized={isRemote(product.image)} alt="" fill sizes="(max-width: 600px) 50vw, 25vw" style={{ visibility: face ? "hidden" : undefined }} />
+          <Image src={back} unoptimized={isRemote(back)} alt="" fill sizes="(max-width: 600px) 50vw, 25vw" className={product.notesImage ? s.whole : undefined} style={{ visibility: face ? "visible" : "hidden" }} />
         </span>
         {price}
         {!side && (
@@ -134,7 +135,7 @@ export function Oval({ L, product, rect, side = 0, variants, transition, still, 
               <path id={id} ref={path} d={d} />
             </defs>
             <text ref={text} style={{ fontSize: nameSize, visibility: "hidden" }}>
-              <textPath ref={run} href={`#${id}`}>{product.name.toUpperCase()}</textPath>
+              <textPath ref={run} href={`#${id}`}>{shortName(product).toUpperCase()}</textPath>
             </text>
           </svg>
         )}
@@ -149,7 +150,7 @@ export function Oval({ L, product, rect, side = 0, variants, transition, still, 
         >
           <span style={{ transform: on ? "none" : "translateY(105%)", transition: still ? "none" : `transform .3s ease-out ${on ? ".24s" : "0s"}` }}>
             {product.family}
-            {side !== 0 && <i>{product.name}</i>}
+            {side !== 0 && <i>{shortName(product)}</i>}
           </span>
         </span>
       </button>
