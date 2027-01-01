@@ -70,6 +70,6 @@ export const useCart = create<Cart>()(
         }),
       dismiss: () => set({ notices: [] }),
     }),
-    { name: "maison-cart", partialize: (s) => ({ lines: s.lines, notices: s.notices }), skipHydration: true },
+    { name: "sporshiya-cart", partialize: (s) => ({ lines: s.lines, notices: s.notices }), skipHydration: true },
   ),
 );

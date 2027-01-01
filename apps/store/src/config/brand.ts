@@ -1,6 +1,6 @@
-// Change the brand here. "Maison Noor" is a working name for the pitch only.
+// Change the brand here.
 export const brand = {
-  name: "Maison Noor",
+  name: "Sporshiya",
   tagline: "Oud, floral, woody and fresh",
   description:
     "Oud, floral, woody and fresh perfumes for retail and wholesale customers in the United Kingdom.",

@@ -1,4 +1,4 @@
-# Maison Noor: design prototype
+# Sporshiya: design prototype
 
 A clickable design prototype. The brand, products, prices and images are placeholders.
 
