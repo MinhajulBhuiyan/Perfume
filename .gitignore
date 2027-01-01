@@ -41,12 +41,14 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# AI tools and skills (local only)
-AGENTS.md
-CLAUDE.md
+# Claude instructions, skills and shared settings are committed.
+# Personal settings and local tool state are not.
+.claude/settings.local.json
+.claude/worktrees/
 CLAUDE.local.md
-.claude/
-.agents/
 .impeccable/
-.mcp.json
-skills-lock.json
+
+# key files (never commit)
+*.key
+maison-noor-*.json
+*service-account*.json
