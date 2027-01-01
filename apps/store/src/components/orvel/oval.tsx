@@ -3,7 +3,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { animate, motion, useIsPresent, type Transition, type Variants } from "motion/react";
-import { fromPrice, isRemote, money, packName, shortName, type Product } from "@/data/products";
+import { isRemote, mainSize, money, packName, shortName, type Product } from "@/data/products";
+import { Price } from "@/components/product/price";
 import { QuickView } from "@/components/product/quick-view";
 import { ease, type Layout, type Rect } from "./layout";
 import s from "./orvel.module.css";
@@ -43,6 +44,7 @@ export function Oval({ L, product, rect, side = 0, variants, transition, still, 
   const d = `M${w / 2},${h / 2 + ry}A${rx},${ry} 0 1 1 ${w / 2},${h / 2 - ry}A${rx},${ry} 0 1 1 ${w / 2},${h / 2 + ry}`;
   const nameSize = Math.max(11, Math.min(38 * u, w * (L.mode === "wide" ? 0.16 : L.mode === "tablet" ? 0.1 : 0.13)));
   const famSize = Math.max(11, 15 * u);
+  const size = mainSize(product);
   // Turned over: the ingredients, or else a second picture of the product.
   const back = product.notesImage || product.photos[0] || product.image;
 
@@ -91,8 +93,8 @@ export function Oval({ L, product, rect, side = 0, variants, transition, still, 
           : { top: h + 10, left: "50%", textAlign: "center", transform: "translateX(-50%)" }
       }
     >
-      From {money(fromPrice(product))}
-      {product.sizes[0].units > 1 && <small>for the {packName(product, product.sizes[0])}</small>}
+      {size && <>From <Price price={size.price} was={size.was} /></>}
+      {size && size.units > 1 && <small>for the {packName(product, size)}</small>}
     </span>
   );
 
@@ -111,7 +113,7 @@ export function Oval({ L, product, rect, side = 0, variants, transition, still, 
         ref={button}
         type="button"
         className={s.ovalButton}
-        aria-label={`${product.name}, from ${money(fromPrice(product))}`}
+        aria-label={size ? `${product.name}, from ${money(size.price)}` : product.name}
         onPointerDown={(e) => (touch.current = e.pointerType === "touch")}
         onPointerEnter={(e) => e.pointerType === "mouse" && setOn(true)}
         onPointerLeave={(e) => e.pointerType === "mouse" && setOn(false)}

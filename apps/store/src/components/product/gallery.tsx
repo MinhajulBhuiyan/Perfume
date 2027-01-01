@@ -4,11 +4,13 @@ import { useState, ViewTransition } from "react";
 import type { Product } from "@/data/products";
 import { ProductPhoto } from "./photo";
 import { photoName } from "./photo-name";
+import { usePickedPicture } from "./picked-picture";
 
 /** The chosen picture with small ones under it. */
 export function Gallery({ product }: { product: Product }) {
-  const photos = [product.image, ...product.photos];
-  const [view, setView] = useState(0);
+  const photos = [...new Set([product.image, ...product.photos, ...product.sizes.map((s) => s.image).filter(Boolean)])];
+  const { image: picked, pick } = usePickedPicture();
+  const view = Math.max(0, photos.indexOf(picked));
   const [name] = useState(() => photoName(product.slug));
   return (
     <div className="min-w-0 md:sticky md:top-22 md:self-start">
@@ -21,7 +23,7 @@ export function Gallery({ product }: { product: Product }) {
       {photos.length > 1 && (
         <div className="mt-3 flex gap-2 overflow-x-auto p-1">
           {photos.map((image, i) => (
-            <button key={image} type="button" onClick={() => setView(i)} aria-pressed={view === i} aria-label={`Photo ${i + 1}`} className="size-18 shrink-0 cursor-pointer rounded-2xl border border-transparent p-1 transition-colors hover:border-border aria-pressed:border-foreground">
+            <button key={image} type="button" onClick={() => pick(image)} aria-pressed={view === i} aria-label={`Photo ${i + 1}`} className="size-18 shrink-0 cursor-pointer rounded-2xl border border-transparent p-1 transition-colors hover:border-border aria-pressed:border-foreground">
               <ProductPhoto product={{ ...product, image }} sizes="72px" className="size-full rounded-xl" />
             </button>
           ))}

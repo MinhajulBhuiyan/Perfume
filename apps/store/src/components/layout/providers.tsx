@@ -6,7 +6,7 @@ import { CatalogProvider } from "@/components/catalog";
 import { bagProducts } from "@/lib/actions";
 import { useCart } from "@/lib/cart";
 
-type Props = { children: React.ReactNode; brands: string[]; categories: string[]; total: number };
+type Props = { children: React.ReactNode; brands: number; categories: string[]; total: number };
 
 export function Providers({ children, ...catalog }: Props) {
   const open = useCart((s) => s.open);
@@ -16,7 +16,8 @@ export function Providers({ children, ...catalog }: Props) {
     useCart.persist.rehydrate();
   }, []);
 
-  // Read the bag's products again when the bag changes or opens, and when the customer comes back to the tab.
+  // Read today's prices and stock again when the bag changes or opens, when the customer comes back to the tab,
+  // and now and then while the bag is open.
   useEffect(() => {
     let current = true;
     const read = () => {
@@ -28,8 +29,10 @@ export function Providers({ children, ...catalog }: Props) {
     read();
     const back = () => document.visibilityState === "visible" && read();
     document.addEventListener("visibilitychange", back);
+    const timer = open ? setInterval(back, 20_000) : undefined;
     return () => {
       current = false;
+      clearInterval(timer);
       document.removeEventListener("visibilitychange", back);
     };
   }, [slugs, open]);

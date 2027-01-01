@@ -1,17 +1,32 @@
 import "server-only";
 import { cache } from "react";
 import { connection } from "next/server";
-import { storeFind, storeLists, type Query } from "@perfume/shared/server";
+import { shopBrands, shopFacets, shopFind, shopLists, shopProduct, type ShopFilters, type ShopQuery } from "@perfume/shared/server";
 
-/** Read per request, never at build time. */
-export async function findProducts(query: Query) {
+/** Everything is read per request, never at build time. */
+export async function findProducts(query: ShopQuery) {
   await connection();
-  return storeFind(query);
+  return shopFind(query);
 }
+
+export async function getFacets(filters: ShopFilters) {
+  await connection();
+  return shopFacets(filters);
+}
+
+export const getProduct = cache(async (slug: string) => {
+  await connection();
+  return shopProduct(slug);
+});
 
 export const getLists = cache(async () => {
   await connection();
-  return storeLists();
+  return shopLists();
+});
+
+export const getBrands = cache(async () => {
+  await connection();
+  return shopBrands();
 });
 
 const PER_WORD = 8; // the ovals are laid out in groups of eight

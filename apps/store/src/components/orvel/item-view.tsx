@@ -4,7 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { allNotes, inStock, isRemote, maxQty, money, packName, shortName, sizeLabel, type Product } from "@/data/products";
+import { allNotes, BACKORDER, canBuy, inStock, isRemote, maxQty, packName, shortName, sizeLabel, whyNot, type Product } from "@/data/products";
+import { Price } from "@/components/product/price";
 import { useCart } from "@/lib/cart";
 import { ease, type Layout } from "./layout";
 import s from "./orvel.module.css";
@@ -17,7 +18,7 @@ export function ItemView({ L, product, others, still, onSwitch, onBack }: Props)
   const wide = mode === "wide";
   const add = useCart((c) => c.add);
   const [picked, setPicked] = useState<{ slug: string; size: string } | null>(null);
-  const usual = [product.sizes[1], ...product.sizes].find((z) => z && inStock(z)) ?? product.sizes[0];
+  const usual = [product.sizes[1], ...product.sizes].find((z) => z && canBuy(z)) ?? product.sizes[0];
   const size = (picked?.slug === product.slug && product.sizes.find((z) => sizeLabel(z) === picked.size)) || usual;
   const { ml, units, price } = size;
   const title = shortName(product).toUpperCase();
@@ -83,18 +84,19 @@ export function ItemView({ L, product, others, still, onSwitch, onBack }: Props)
         </p>
         <div className={s.row}>
           <p className={s.price} style={{ fontSize: wide ? Math.max(30, 56 * u) : 40 }} aria-live="polite">
-            {money(price)}
+            <Price price={price} was={size.was} />
           </p>
-          <button type="button" className={s.add} disabled={!inStock(size) || inBag >= maxQty(size)} onClick={() => add(product, ml, units)}>
-            {!inStock(size) ? "Out of stock" : inBag >= maxQty(size) ? "All in your bag" : "Add to cart"}
+          <button type="button" className={s.add} disabled={!canBuy(size) || inBag >= maxQty(size)} onClick={() => add(product, ml, units)}>
+            {!canBuy(size) ? whyNot(size) : inBag >= maxQty(size) ? "All in your bag" : "Add to cart"}
           </button>
         </div>
         {units > 1 && <p className={s.tbc}>Price for the {packName(product, size)}, not for one bottle.</p>}
+        {canBuy(size) && !inStock(size) && <p className={s.tbc}>{BACKORDER}.</p>}
         <h3>Select size</h3>
         <div className={s.sizes} role="group" aria-label="Size">
           {product.sizes.map((z) => (
-            <button key={sizeLabel(z)} type="button" aria-pressed={z === size} disabled={!inStock(z)} onClick={() => setPicked({ slug: product.slug, size: sizeLabel(z) })}>
-              {sizeLabel(z)}{!inStock(z) && " · Out of stock"}
+            <button key={sizeLabel(z)} type="button" aria-pressed={z === size} disabled={!canBuy(z)} onClick={() => setPicked({ slug: product.slug, size: sizeLabel(z) })}>
+              {sizeLabel(z)}{!canBuy(z) && ` · ${whyNot(z)}`}
             </button>
           ))}
         </div>

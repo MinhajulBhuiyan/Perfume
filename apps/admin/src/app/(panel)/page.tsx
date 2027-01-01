@@ -18,7 +18,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/">) {
   let low: Record<string, string[]> = {};
   try {
     [list, lists] = await Promise.all([
-      adminCatalog.find({ q: filters.q, brand: filters.brand, families: filters.family ? [filters.family] : [], page: filters.page, perPage: PER_PAGE }),
+      adminCatalog.find({ q: filters.q, brand: filters.brand, family: filters.family, page: filters.page, perPage: PER_PAGE }),
       adminCatalog.lists(),
     ]);
     low = await lowSizes(list.products.map((p) => p.id));
@@ -34,7 +34,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/">) {
           Add product
         </Link>
       </div>
-      {saved && <p role="status" className="mt-4 rounded-lg bg-blush px-4 py-3 text-sm">Saved. The store shows it within 30 seconds.</p>}
+      {saved && <p role="status" className="mt-4 rounded-lg bg-blush px-4 py-3 text-sm">Saved. The shop uses it straight away.</p>}
       {typeof error === "string" && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
       {list?.problems.length ? (
         <div role="alert" className="card mt-4 p-4 text-sm text-danger">

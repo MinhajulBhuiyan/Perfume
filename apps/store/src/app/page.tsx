@@ -5,7 +5,7 @@ import { Orvel } from "@/components/orvel/orvel-section";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductPhoto } from "@/components/product/photo";
 import type { Product } from "@/data/products";
-import { findProducts, getLists, getOrvelGroups } from "@/lib/catalog";
+import { findProducts, getBrands, getLists, getOrvelGroups } from "@/lib/catalog";
 
 function Row({ id, title, href, products }: { id: string; title: string; href: string; products: Product[] }) {
   if (!products.length) return null;
@@ -25,11 +25,13 @@ function Row({ id, title, href, products }: { id: string; title: string; href: s
 }
 
 export default async function Home() {
-  const { brands, categories: names } = await getLists();
-  const [orvel, newest, cheap, ...groups] = await Promise.all([
+  const { categories: names } = await getLists();
+  const [orvel, brands, newest, cheap, ...groups] = await Promise.all([
     getOrvelGroups(),
-    findProducts({ sort: "newest", perPage: 8 }),
-    findProducts({ maxPrice: 10, sort: "newest", perPage: 4 }),
+    getBrands(),
+    // Featured products come first, then the newest.
+    findProducts({ sort: "featured", perPage: 8 }),
+    findProducts({ max: 10, sort: "featured", perPage: 4 }),
     ...names.map((category) => findProducts({ category, sort: "newest", perPage: 1 })),
   ]);
   const categories = names.map((name, i) => ({ name, total: groups[i].total, product: groups[i].products[0] })).filter((c) => c.product);
@@ -63,8 +65,8 @@ export default async function Home() {
           <h2 id="brands-title" className="type-h2 mb-10 text-center">Shop by brand</h2>
           <ul className="flex flex-wrap justify-center gap-2">
             {brands.map((b) => (
-              <li key={b}>
-                <Link href={`/shop?brand=${encodeURIComponent(b)}`} className="chip flex items-center">{b}</Link>
+              <li key={b.slug}>
+                <Link href={`/brands/${b.slug}`} className="chip flex items-center">{b.name}</Link>
               </li>
             ))}
           </ul>

@@ -1,48 +1,102 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
-import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Search, SlidersHorizontal, X } from "lucide-react";
+import type { Choice, Facets } from "@perfume/shared/server";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Photo } from "@/components/product/photo";
 import { ProductCard } from "@/components/product/product-card";
 import type { Product } from "@/data/products";
-import { useCatalog } from "@/components/catalog";
+import { Pages } from "./pages";
 
 const sorts = {
   newest: "Newest",
   low: "Price: low to high",
   high: "Price: high to low",
 };
-const prices = [10, 20, 30];
+const TOP_NOTES = 12; // the rest are found with the search box
 
 export type Filters = {
   q: string;
   brand: string;
   category: string;
+  families: string[];
+  types: string[];
+  notes: string[];
+  collections: string[];
+  ml: number[];
   max: number | null;
+  inStock: boolean;
   sort: keyof typeof sorts;
   page: number;
 };
+const none: Partial<Filters> = { q: "", brand: "", category: "", families: [], types: [], notes: [], collections: [], ml: [], max: null, inStock: false };
+
+const href = (f: Filters) => {
+  const params = new URLSearchParams();
+  const set = (key: string, ...values: (string | number)[]) => values.forEach((v) => v && params.append(key, String(v)));
+  set("q", f.q);
+  set("brand", f.brand);
+  set("category", f.category);
+  set("family", ...f.families);
+  set("type", ...f.types);
+  set("note", ...f.notes);
+  set("collection", ...f.collections);
+  set("ml", ...f.ml);
+  set("max", f.max ?? "");
+  set("stock", f.inStock ? 1 : "");
+  set("sort", f.sort === "newest" ? "" : f.sort);
+  set("page", f.page > 1 ? f.page : "");
+  const query = params.toString();
+  return query ? `/shop?${query}` : "/shop";
+};
+
+/** The choices of one filter. What is chosen stays, also when nothing matches it any more, so that it can be taken off. */
+const withChosen = (choices: Choice[], chosen: (string | number)[]): Choice[] => [
+  ...choices,
+  ...chosen.map(String).filter((name) => name && !choices.some((c) => c.name === name)).map((name) => ({ name, count: 0 })),
+];
+
+const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((i) => i !== item) : [...list, item]);
+
+type GroupProps = { title: string; choices: Choice[]; on: (name: string) => boolean; pick: (name: string) => void; label?: (name: string) => string; children?: React.ReactNode };
+
+/** One filter in the panel. Not there when it has no choices. */
+function Group({ title, choices, on, pick, label = (name) => name, children }: GroupProps) {
+  if (!choices.length && !children) return null;
+  return (
+    <fieldset className="mt-4 min-w-0">
+      <legend className="eyebrow mb-3">{title}</legend>
+      {children}
+      <div className="flex flex-wrap gap-2">
+        {choices.map(({ name, count }) => (
+          <button key={name} type="button" className="chip !min-h-10 !px-4 text-left" aria-pressed={on(name)} onClick={() => pick(name)}>
+            {label(name)} <span className="ml-1 font-normal tracking-normal text-muted-foreground">{count}</span>
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+type Props = { products: Product[]; total: number; facets: Facets; pages: number; filters: Filters };
 
 /** The filters live in the address, and the server fetches only the page being shown. */
-export function ShopView({ products: shown, total, pages, filters }: { products: Product[]; total: number; pages: number; filters: Filters }) {
-  const { brands, categories } = useCatalog();
+export function ShopView({ products: shown, total, facets, pages, filters: current }: Props) {
   const router = useRouter();
   const [busy, start] = useTransition();
+  // What was just clicked counts at once, so that the next click adds to it before the server has answered.
+  const [filters, setFilters] = useOptimistic(current);
   const { brand, category, max, sort, page } = filters;
 
   const go = (change: Partial<Filters>, scroll = false) => {
     const next = { ...filters, page: 1, ...change };
-    const params = new URLSearchParams();
-    if (next.q) params.set("q", next.q);
-    if (next.brand) params.set("brand", next.brand);
-    if (next.category) params.set("category", next.category);
-    if (next.max) params.set("max", String(next.max));
-    if (next.sort !== "newest") params.set("sort", next.sort);
-    if (next.page > 1) params.set("page", String(next.page));
-    const query = params.toString();
-    start(() => router.replace(query ? `/shop?${query}` : "/shop", { scroll }));
+    start(() => {
+      setFilters(next);
+      router.replace(href(next), { scroll });
+    });
   };
 
   // The search box keeps its own text and updates the address shortly after typing stops.
@@ -50,7 +104,7 @@ export function ShopView({ products: shown, total, pages, filters }: { products:
   const [seen, setSeen] = useState(filters.q);
   if (filters.q !== seen) {
     setSeen(filters.q);
-    if (filters.q !== text.slice(0, 80)) setText(filters.q);
+    if (filters.q !== text) setText(filters.q);
   }
   useEffect(() => {
     if (text === filters.q) return;
@@ -58,30 +112,51 @@ export function ShopView({ products: shown, total, pages, filters }: { products:
     return () => clearTimeout(timer);
   });
 
+  const [noteText, setNoteText] = useState("");
   const clear = () => {
     setText("");
-    go({ q: "", brand: "", category: "", max: null });
+    setNoteText("");
+    go(none);
   };
-  const active = (max ? 1 : 0) + (brand ? 1 : 0) + (category ? 1 : 0);
+
   // What is narrowing the list, each with the change that removes it.
-  const chosen: [string, Partial<Filters>][] = [
-    ...(filters.q ? [[`“${filters.q}”`, { q: "" }] as [string, Partial<Filters>]] : []),
-    ...(brand ? [[brand, { brand: "" }] as [string, Partial<Filters>]] : []),
-    ...(max ? [[`Up to £${max}`, { max: null }] as [string, Partial<Filters>]] : []),
-  ];
-  const last = Math.min(page, pages);
-  const numbers = [...new Set([1, last - 1, last, last + 1, pages])].filter((n) => n >= 1 && n <= pages);
+  const chosen: [string, Partial<Filters>][] = [];
+  if (filters.q) chosen.push([`“${filters.q}”`, { q: "" }]);
+  if (brand) chosen.push([brand, { brand: "" }]);
+  for (const key of ["collections", "families", "types", "notes"] as const) {
+    for (const name of filters[key]) chosen.push([name, { [key]: toggle(filters[key], name) }]);
+  }
+  for (const ml of filters.ml) chosen.push([`${ml} ml`, { ml: toggle(filters.ml, ml) }]);
+  if (max) chosen.push([`Up to £${max}`, { max: null }]);
+  if (filters.inStock) chosen.push(["In stock", { inStock: false }]);
+  const active = chosen.length + (category ? 1 : 0) - (filters.q ? 1 : 0);
+
+  const brands = withChosen(facets.brands, [brand]);
+  const categories = withChosen(facets.categories, [category]);
+  const wanted = noteText.trim().toLowerCase();
+  const notes = withChosen(facets.notes, filters.notes);
+  const shownNotes = wanted ? notes.filter((n) => n.name.toLowerCase().includes(wanted)).slice(0, TOP_NOTES * 2) : notes.filter((n, i) => i < TOP_NOTES || filters.notes.includes(n.name));
+  const collection = filters.collections.length === 1 ? facets.collections.find((c) => c.name === filters.collections[0]) : undefined;
+
+  const several = (key: "families" | "types" | "notes" | "collections") => ({
+    on: (name: string) => filters[key].includes(name),
+    pick: (name: string) => go({ [key]: toggle(filters[key], name) }),
+  });
   const brandSelect = (className: string) => (
     <select value={brand} onChange={(e) => go({ brand: e.target.value })} aria-label="Brand" className={className}>
       <option value="">All brands</option>
-      {brands.map((b) => <option key={b}>{b}</option>)}
+      {brands.map((b) => <option key={b.name} value={b.name}>{b.name} ({b.count})</option>)}
     </select>
   );
 
   return (
     <div className="pt-18">
-      <header className="shell py-8 md:py-12">
-        <h1 className="type-h1">{brand || category || "All perfumes"}</h1>
+      <header className="shell flex flex-wrap items-center gap-6 py-8 md:gap-10 md:py-12">
+        {collection?.image && <Photo src={collection.image} alt="" sizes="160px" className="size-28 shrink-0 rounded-2xl md:size-40" />}
+        <div className="max-w-2xl">
+          <h1 className="type-h1">{collection?.name || brand || category || "All perfumes"}</h1>
+          {collection?.description && <p className="mt-3 whitespace-pre-line text-muted-foreground">{collection.description}</p>}
+        </div>
       </header>
 
       <div className="sticky top-18 z-20 border-y bg-background">
@@ -90,34 +165,44 @@ export function ShopView({ products: shown, total, pages, filters }: { products:
             <SheetTrigger className="chip flex items-center gap-2">
               <SlidersHorizontal className="size-4" /> Filter{active > 0 && ` (${active})`}
             </SheetTrigger>
-            <SheetContent side="left" className="overflow-y-auto rounded-r-2xl bg-background p-6">
-              <SheetTitle className="type-h2">Filter</SheetTitle>
-              <SheetDescription className="type-small">{total} perfumes match</SheetDescription>
-              <fieldset>
-                <legend className="eyebrow mb-3">Brand</legend>
-                {brandSelect("chip w-full bg-background")}
-              </fieldset>
-              <fieldset className="mt-4">
-                <legend className="eyebrow mb-3">Category</legend>
-                <div className="flex flex-wrap gap-2">
-                  {categories.map((c) => (
-                    <button key={c} type="button" className="chip" aria-pressed={category === c} onClick={() => go({ category: category === c ? "" : c })}>
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-              <fieldset className="mt-4">
-                <legend className="eyebrow mb-3">Price</legend>
-                <div className="flex flex-wrap gap-2">
-                  {prices.map((p) => (
-                    <button key={p} type="button" className="chip" aria-pressed={max === p} onClick={() => go({ max: max === p ? null : p })}>
-                      Up to £{p}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-              <button type="button" className="btn btn-line mt-auto" onClick={clear}>Clear all</button>
+            <SheetContent side="left" className="gap-0 rounded-r-2xl bg-background">
+              <div className="flex-1 overflow-y-auto p-6">
+                <SheetTitle className="type-h2">Filter</SheetTitle>
+                <SheetDescription className="type-small mb-4">{total} {total === 1 ? "perfume matches" : "perfumes match"}</SheetDescription>
+                {brands.length > 0 && (
+                  <fieldset className="min-w-0">
+                    <legend className="eyebrow mb-3">Brand</legend>
+                    {brandSelect("chip w-full bg-background")}
+                  </fieldset>
+                )}
+                {(facets.stock > 0 || filters.inStock) && (
+                  <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3">
+                    <input type="checkbox" checked={filters.inStock} onChange={(e) => go({ inStock: e.target.checked })} className="size-5 accent-primary" />
+                    In stock only <span className="type-small text-muted-foreground">{facets.stock}</span>
+                  </label>
+                )}
+                <Group title="Category" choices={categories} on={(c) => category === c} pick={(c) => go({ category: category === c ? "" : c })} />
+                <Group title="Collection" choices={withChosen(facets.collections, filters.collections)} {...several("collections")} />
+                <Group title="Price" choices={withChosen(facets.max, [max ?? ""])} on={(p) => max === Number(p)} pick={(p) => go({ max: max === Number(p) ? null : Number(p) })} label={(p) => `Up to £${p}`} />
+                <Group title="Size" choices={withChosen(facets.ml, filters.ml)} on={(ml) => filters.ml.includes(Number(ml))} pick={(ml) => go({ ml: toggle(filters.ml, Number(ml)) })} label={(ml) => `${ml} ml`} />
+                <Group title="Product type" choices={withChosen(facets.types, filters.types)} {...several("types")} />
+                <Group title="Fragrance family" choices={withChosen(facets.families, filters.families)} {...several("families")} />
+                <Group title="Notes" choices={shownNotes} {...several("notes")}>
+                  {notes.length > TOP_NOTES && (
+                    <>
+                      <label className="field mb-3 flex items-center gap-2">
+                        <Search className="size-4 shrink-0" />
+                        <input value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="Find a note" aria-label="Find a note" className="w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground" />
+                      </label>
+                      {!shownNotes.length && <p className="type-small text-muted-foreground" role="status">No such note here.</p>}
+                    </>
+                  )}
+                </Group>
+              </div>
+              <div className="flex gap-2 border-t p-4">
+                <button type="button" className="btn btn-line flex-1 !px-3" onClick={clear}>Clear all</button>
+                <SheetClose className="btn btn-solid flex-1 !px-3">Show {total}</SheetClose>
+              </div>
             </SheetContent>
           </Sheet>
           {brandSelect("chip hidden w-44 min-w-0 bg-background text-center md:block")}
@@ -126,24 +211,26 @@ export function ShopView({ products: shown, total, pages, filters }: { products:
           </select>
           <label className="field flex w-full items-center gap-2 sm:w-60">
             <Search className="size-4 shrink-0" />
-            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search perfumes" aria-label="Search perfumes" className="w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground" />
+            <input value={text} maxLength={80} onChange={(e) => setText(e.target.value)} placeholder="Name, brand or note" aria-label="Search by name, brand or note" className="w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground" />
           </label>
         </div>
       </div>
 
-      <nav aria-label="Category" className="shell flex gap-2 overflow-x-auto pt-4 pb-1">
-        {["", ...categories].map((c) => (
-          <button key={c} type="button" className="chip shrink-0 !min-h-10" aria-pressed={category === c} onClick={() => go({ category: c })}>
-            {c || "All"}
-          </button>
-        ))}
-      </nav>
+      {categories.length > 0 && (
+        <nav aria-label="Category" className="shell flex gap-2 overflow-x-auto pt-4 pb-1">
+          {["", ...categories.map((c) => c.name)].map((c) => (
+            <button key={c} type="button" className="chip shrink-0 !min-h-10" aria-pressed={category === c} onClick={() => go({ category: c })}>
+              {c || "All"}
+            </button>
+          ))}
+        </nav>
+      )}
 
       <div className={`shell pt-5 pb-16 transition-opacity md:pb-24 ${busy ? "opacity-60" : ""}`}>
         <div className="mb-6 flex flex-wrap items-center gap-2">
           <p className="type-small mr-2 text-muted-foreground" aria-live="polite">{total} {total === 1 ? "perfume" : "perfumes"}</p>
           {chosen.map(([label, change]) => (
-            <button key={label} type="button" aria-label={`Remove ${label}`} className="type-small flex cursor-pointer items-center gap-1.5 rounded-full bg-blush px-3 py-1" onClick={() => { if ("q" in change) setText(""); go(change); }}>
+            <button key={`${Object.keys(change)[0]}-${label}`} type="button" aria-label={`Remove ${label}`} className="type-small flex cursor-pointer items-center gap-1.5 rounded-full bg-blush px-3 py-1" onClick={() => { if ("q" in change) setText(""); go(change); }}>
               {label} <X className="size-3.5" />
             </button>
           ))}
@@ -164,18 +251,7 @@ export function ShopView({ products: shown, total, pages, filters }: { products:
             <button type="button" className="btn btn-line mt-8" onClick={clear}>Clear filters</button>
           </div>
         )}
-        {pages > 1 && (
-          <nav aria-label="Pages" className="mt-12 flex items-center justify-center gap-0.5 sm:gap-2">
-            <button type="button" aria-label="Previous page" className="icon-btn !size-9 disabled:cursor-default disabled:opacity-30" disabled={page <= 1} onClick={() => go({ page: last - 1 }, true)}><ChevronLeft className="size-4" /></button>
-            {numbers.map((n, i) => (
-              <span key={n} className="flex items-center gap-0.5 sm:gap-2">
-                {i > 0 && n - numbers[i - 1] > 1 && <span aria-hidden className="w-6 text-center">…</span>}
-                <button type="button" aria-label={`Page ${n}`} aria-current={n === last ? "page" : undefined} className="icon-btn type-small !size-9 aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground" onClick={() => go({ page: n }, true)}>{n}</button>
-              </span>
-            ))}
-            <button type="button" aria-label="Next page" className="icon-btn !size-9 disabled:cursor-default disabled:opacity-30" disabled={page >= pages} onClick={() => go({ page: last + 1 }, true)}><ChevronRight className="size-4" /></button>
-          </nav>
-        )}
+        <Pages page={page} pages={pages} href={(n) => href({ ...filters, page: n })} onGo={(n) => go({ page: n }, true)} />
       </div>
     </div>
   );

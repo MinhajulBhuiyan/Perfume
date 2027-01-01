@@ -5,8 +5,8 @@ import { NotePicker } from "./note-picker";
 import { PhotoField } from "./photo-field";
 import { PhotosField } from "./photos-field";
 
-/** Beside a field that is saved but not used by the shop yet. To be removed in part 1D. */
-const Later = () => <span className="ml-2 inline-block rounded-full bg-cream px-2 text-xs font-normal text-ink-soft">Not shown in the shop yet</span>;
+/** Beside a field that customers never see. */
+const Internal = () => <span className="ml-2 inline-block rounded-full bg-cream px-2 text-xs font-normal text-ink-soft">Only in the admin</span>;
 
 type Props = {
   field: ProductField;
@@ -24,7 +24,7 @@ export function ProductFieldInput({ field: f, prefix = "", values, options, erro
   const id = `f-${prefix}${f.key}`;
   const value = values[f.key];
   const set = (v: Value) => onChange(f.key, v);
-  const later = f.later && <Later />;
+  const note = f.internal && <Internal />;
   const problem = error && (
     <span id={`${id}-error`} className="mt-1 block text-sm text-danger">
       {error}
@@ -38,9 +38,9 @@ export function ProductFieldInput({ field: f, prefix = "", values, options, erro
     </span>
   );
 
-  if (f.kind === "picture") return <PhotoField label={f.label} note={later} value={value as string} error={error} disabled={uploading} onChange={set} onError={onError} onBusy={onBusy} />;
+  if (f.kind === "picture") return <PhotoField label={f.label} note={note} value={value as string} error={error} disabled={uploading} onChange={set} onError={onError} onBusy={onBusy} />;
   if (f.kind === "pictures")
-    return <PhotosField label={f.label} note={later} value={value as string[]} max={f.max!} error={error} disabled={uploading} onChange={(change) => onChange(f.key, (old) => change(old as string[]))} onError={onError} onBusy={onBusy} />;
+    return <PhotosField label={f.label} note={note} value={value as string[]} max={f.max!} error={error} disabled={uploading} onChange={(change) => onChange(f.key, (old) => change(old as string[]))} onError={onError} onBusy={onBusy} />;
 
   if (f.kind === "check")
     return (
@@ -49,7 +49,7 @@ export function ProductFieldInput({ field: f, prefix = "", values, options, erro
           <input type="checkbox" checked={value as boolean} onChange={(e) => set(e.target.checked)} className="size-5 accent-brown" />
           {f.label}
         </label>
-        {later}
+        {note}
       </div>
     );
 
@@ -61,7 +61,7 @@ export function ProductFieldInput({ field: f, prefix = "", values, options, erro
         <legend className="mb-1 font-medium">
           {f.label}
           {hint}
-          {later}
+          {note}
         </legend>
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           {all.map((o) => (
@@ -96,7 +96,7 @@ export function ProductFieldInput({ field: f, prefix = "", values, options, erro
       <div className="text-sm font-medium">
         <label htmlFor={id}>{f.label}</label>
         {hint}
-        {later}
+        {note}
       </div>
       {f.kind === "notes" ? (
         <NotePicker id={id} label={f.label} value={value as string[]} notes={options.notes} max={f.max!} describedBy={describedBy} onChange={set} />

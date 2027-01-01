@@ -6,26 +6,28 @@ import { AnimatePresence, motion } from "motion/react";
 import { Minus, Plus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ProductPhoto } from "@/components/product/photo";
-import { maxQty, money, packName, shortName, sizeLabel } from "@/data/products";
-import { useCart } from "@/lib/cart";
+import { Price } from "@/components/product/price";
+import { BACKORDER, inStock, maxQty, money, packName, shortName, sizeLabel } from "@/data/products";
+import { lineNow, useCart } from "@/lib/cart";
 
 export function CartDrawer() {
   const { lines, notices, open, known, setOpen, setQty, dismiss } = useCart();
   const [note, setNote] = useState(false);
   const items = lines.flatMap((line) => {
-    const product = known[line.slug];
-    const size = product?.sizes.find((s) => s.ml === line.ml && s.units === (line.units ?? 1));
-    return product && size ? [{ ...line, product, price: size.price, stock: maxQty(size) }] : [];
+    const now = lineNow(known, line);
+    return now ? [{ ...line, ...now, stock: now.size ? maxQty(now.size) : 0 }] : [];
   });
-  const count = items.reduce((n, i) => n + i.qty, 0);
-  const total = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+  // What is not for sale any more is shown, but not counted.
+  const live = items.filter((i) => !i.off);
+  const count = live.reduce((n, i) => n + i.qty, 0);
+  const total = live.reduce((sum, i) => sum + i.size!.price * i.qty, 0);
 
   return (
     <Sheet open={open} onOpenChange={(v) => { setOpen(v); setNote(false); }}>
       <SheetContent className="gap-0 bg-background data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <div className="border-b p-6">
           <SheetTitle className="type-h3">Your bag</SheetTitle>
-          <SheetDescription className="type-small">{count ? `${count} ${count === 1 ? "item" : "items"}` : lines.length ? "Loading…" : "Nothing here yet"}</SheetDescription>
+          <SheetDescription className="type-small">{count ? `${count} ${count === 1 ? "item" : "items"}` : lines.length > items.length ? "Loading…" : items.length ? "Nothing to buy just now" : "Nothing here yet"}</SheetDescription>
         </div>
         <div className="flex-1 overflow-y-auto px-6">
           {notices.length > 0 && (
@@ -63,12 +65,15 @@ export function CartDrawer() {
                   <div className="flex flex-1 flex-col">
                     <div className="flex justify-between gap-3">
                       <p className="type-h3 !text-xl">{shortName(i.product)}</p>
-                      <p>{money(i.price * i.qty)}</p>
+                      {i.size && !i.off && <p><Price price={i.size.price} was={i.size.was} times={i.qty} /></p>}
                     </div>
                     <p className="type-small text-muted-foreground">
-                      {i.product.brand && `${i.product.brand} · `}{sizeLabel(i)}{(i.units ?? 1) > 1 && ` · ${packName(i.product, i)}`}{i.qty >= i.stock && ` · only ${i.stock} in stock`}
+                      {i.product.brand && `${i.product.brand} · `}{sizeLabel(i)}{(i.units ?? 1) > 1 && ` · ${packName(i.product, i)}`}{!i.off && i.qty >= i.stock && ` · only ${i.stock} in stock`}
                     </p>
+                    {i.off && <p className="type-small mt-1 font-medium text-primary">{i.off}. It is not in the total.</p>}
+                    {i.size && !i.off && !inStock(i.size) && <p className="type-small mt-1 text-muted-foreground">{BACKORDER}.</p>}
                     <div className="mt-3 flex items-center">
+                      {!i.off && <>
                       <button type="button" className="icon-btn !size-9 border sm:!size-11" aria-label={`Remove one ${i.product.name}`} onClick={() => setQty(i, i.qty - 1)}>
                         <Minus className="size-3.5" />
                       </button>
@@ -76,6 +81,7 @@ export function CartDrawer() {
                       <button type="button" disabled={i.qty >= i.stock} className="icon-btn !size-9 border disabled:cursor-default disabled:opacity-40 sm:!size-11" aria-label={`Add one ${i.product.name}`} onClick={() => setQty(i, i.qty + 1)}>
                         <Plus className="size-3.5" />
                       </button>
+                      </>}
                       <button type="button" className="link type-label ml-auto shrink-0 cursor-pointer max-sm:tracking-wide text-muted-foreground" onClick={() => setQty(i, 0)}>
                         Remove
                       </button>
@@ -86,7 +92,7 @@ export function CartDrawer() {
             </AnimatePresence>
           </ul>
         </div>
-        {items.length > 0 && (
+        {live.length > 0 && (
           <div className="border-t p-6">
             <div className="type-body mb-4 flex justify-between">
               <span>Subtotal</span>

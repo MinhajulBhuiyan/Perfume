@@ -6,7 +6,7 @@ import { parseProduct } from "./validate.ts";
 
 const BUCKET = "product-photos";
 
-type Row = Record<string, unknown> & { id: string };
+export type Row = Record<string, unknown> & { id: string };
 
 function client(keyName: "SUPABASE_PUBLISHABLE_KEY" | "SUPABASE_SECRET_KEY", timeout: number) {
   let made: SupabaseClient | undefined;
@@ -33,7 +33,7 @@ export const toRow = ({ line, notes, howToWear, notesImage, bestSeller, addedOrd
   added_order: addedOrder,
 });
 
-const fromRow = (r: Row) =>
+export const fromRow = (r: Row, fewestSizes?: number) =>
   parseProduct({
     ...r,
     line: r.tagline,
@@ -45,20 +45,37 @@ const fromRow = (r: Row) =>
     bestSeller: r.best_seller,
     secondFamily: r.second_family,
     addedOrder: r.added_order,
-  });
+    newArrival: r.new_arrival,
+  }, fewestSizes);
+
+/** The products in these rows, and what is wrong with the rows that are not valid. */
+export function readRows(rows: unknown, fewestSizes?: number) {
+  const products: Product[] = [];
+  const problems: string[] = [];
+  for (const row of (rows ?? []) as Row[]) {
+    const parsed = fromRow(row, fewestSizes);
+    if (parsed.ok) products.push(parsed.product);
+    else problems.push(`Product "${row.id}": ${Object.values(parsed.errors).join(" ")}`);
+  }
+  return { products, problems };
+}
 
 /** A search pattern. % and _ are wildcards in one, so they are taken as ordinary letters. */
 export const likeText = (q: string) => `%${q.trim().slice(0, 80).replace(/[\\%_]/g, "\\$&")}%`;
 
-const failed = (error: { code?: string; message: string }) => {
+export const failed = (error: { code?: string; message: string }) => {
   if (error.code === "23505") return new Error("A product with this name already exists.");
   return new Error(error.message);
 };
 
 const gone = () => new Error("This product is no longer in the database.");
 
-export function supabaseCatalog({ write = false, timeout = 10000 } = {}): Catalog {
-  const db = client(write ? "SUPABASE_SECRET_KEY" : "SUPABASE_PUBLISHABLE_KEY", timeout);
+export const adminClient = client("SUPABASE_SECRET_KEY", 10000);
+export const shopClient = client("SUPABASE_PUBLISHABLE_KEY", 8000);
+
+/** For the operator panel: every product, with the secret key. The shop reads through ./shop-store.ts. */
+export function supabaseCatalog(): Catalog {
+  const db = adminClient;
 
   return {
     find: async (query) => {
@@ -67,45 +84,17 @@ export function supabaseCatalog({ write = false, timeout = 10000 } = {}): Catalo
       let request = db().from("product_list").select("*", { count: "exact" });
       if (query.q?.trim()) request = request.ilike("search", likeText(query.q));
       if (query.brand) request = request.eq("brand", query.brand);
-      if (query.category) request = request.contains("categories", [query.category]);
-      if (query.families?.length) request = request.overlaps("families", query.families);
-      if (query.maxPrice) request = request.lte("from_price", query.maxPrice);
-      if (query.hasFamily) request = request.neq("family", "");
-      if (query.ids) request = request.in("id", query.ids);
-      if (query.slugs) request = request.in("slug", query.slugs);
-      if (query.exclude) request = request.neq("slug", query.exclude);
-      if (query.sort === "newest") request = request.order("added_order", { ascending: false });
-      else if (query.sort === "low" || query.sort === "high") request = request.order("from_price", { ascending: query.sort === "low" });
-      else if (query.sort === "featured") request = request.order("best_seller", { ascending: false }).order("added_order");
-      else request = request.order("added_order");
-      const { data, count, error, status } = await request.order("id").range((page - 1) * perPage, page * perPage - 1);
+      if (query.family) request = request.contains("families", [query.family]);
+      const { data, count, error, status } = await request.order("added_order").order("id").range((page - 1) * perPage, page * perPage - 1);
       // A page past the end is simply empty.
       if (error && status !== 416) throw failed(error);
-      const products: Product[] = [];
-      const problems: string[] = [];
-      for (const row of (data ?? []) as Row[]) {
-        const parsed = fromRow(row);
-        if (parsed.ok) products.push(parsed.product);
-        else problems.push(`Product "${row.id}": ${Object.values(parsed.errors).join(" ")}`);
-      }
-      return { products, total: count ?? 0, problems };
+      return { ...readRows(data), total: count ?? 0 };
     },
     lists: async () => {
-      const [brands, categories, families] = await Promise.all([
-        db().from(write ? "brands" : "brand_list").select("name").order("name"),
-        db().from(write ? "categories" : "category_list").select("name").order("position").order("name"),
-        db().from("families").select("name, orvel_position").eq("active", true).order("position"),
-      ]);
-      const error = brands.error ?? categories.error ?? families.error;
+      const [brands, families] = await Promise.all([db().from("brands").select("name").order("name"), db().from("families").select("name").order("position")]);
+      const error = brands.error ?? families.error;
       if (error) throw failed(error);
-      const names = (rows: unknown) => (rows as { name: string }[]).map((r) => r.name);
-      const orvel = (families.data as { name: string; orvel_position: number | null }[]).filter((f) => f.orvel_position !== null);
-      return {
-        brands: names(brands.data),
-        categories: names(categories.data),
-        families: names(families.data),
-        orvel: names(orvel.sort((a, b) => a.orvel_position! - b.orvel_position!)),
-      };
+      return { brands: brands.data!.map((r) => r.name as string), families: families.data!.map((r) => r.name as string) };
     },
     setVisible: async (id, visible) => {
       const { data, error } = await db().from("products").update({ visible }).eq("id", id).select("id");
@@ -119,8 +108,6 @@ export function supabaseCatalog({ write = false, timeout = 10000 } = {}): Catalo
     },
   };
 }
-
-export const adminClient = client("SUPABASE_SECRET_KEY", 10000);
 
 /** A one-time address the browser can upload one photo to, and the link it will then have. */
 export async function createPhotoUpload(extension: "webp" | "jpg" | "png") {

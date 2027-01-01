@@ -1,7 +1,19 @@
 // Product types and helpers. The products themselves are in Supabase (see ./supabase.ts).
 
-/** units: bottles in one pack. stock: null means in stock with no count; 0 means out of stock. */
-export type Size = { ml: number; units: number; price: number; stock: number | null };
+/**
+ * units: bottles in one pack. price: what it costs now. was: the normal price during a sale.
+ * stock: null means in stock with no count; 0 means out of stock. backorder: can be ordered even then.
+ */
+export type Size = {
+  ml: number;
+  units: number;
+  price: number;
+  was: number | null;
+  stock: number | null;
+  backorder: boolean;
+  discontinued: boolean;
+  image: string; // a picture of this size; may be empty
+};
 
 export type Product = {
   id: string;
@@ -22,13 +34,19 @@ export type Product = {
   visible: boolean;
   addedOrder: number; // higher is newer
   bestSeller: boolean;
+  newArrival: boolean;
+  popular: boolean;
 };
 
-export const fromPrice = (p: Product) => p.sizes[0].price;
+/** The size whose price a list shows: the cheapest one for sale. Undefined when the product has no size at all. */
+export const mainSize = (p: Product): Size | undefined => p.sizes.filter((s) => !s.discontinued).sort((a, b) => a.price - b.price)[0] ?? p.sizes[0];
 export const allNotes = (p: Product) => [...p.notes.top, ...p.notes.heart, ...p.notes.base];
 export const inStock = (s: Size) => s.stock === null || s.stock > 0;
+export const canBuy = (s: Size) => !s.discontinued && (inStock(s) || s.backorder);
+/** Why a size cannot be bought, in a few words. Empty when it can. */
+export const whyNot = (s: Size) => (s.discontinued ? "Discontinued" : canBuy(s) ? "" : "Out of stock");
 /** The most of one size a customer can put in the bag. */
-export const maxQty = (s: Size) => s.stock ?? 99;
+export const maxQty = (s: Size) => (s.discontinued ? 0 : s.backorder ? 99 : (s.stock ?? 99));
 export const sizeLabel = (s: { ml: number; units?: number }) => ((s.units ?? 1) > 1 ? `${s.units} × ${s.ml} ml` : `${s.ml} ml`);
 export const money = (n: number) =>
   new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(n);

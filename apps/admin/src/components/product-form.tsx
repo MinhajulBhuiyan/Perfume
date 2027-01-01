@@ -8,6 +8,7 @@ import {
 } from "@perfume/shared/product-fields";
 import { saveProduct } from "@/lib/actions";
 import { ProductFieldInput } from "./product-field";
+import { useUnsaved } from "./use-unsaved";
 
 type Size = { key: number; id: string | null; values: Values; before: Values; reserved: number };
 const tabs = Object.keys(TABS) as Tab[];
@@ -22,6 +23,15 @@ export function ProductForm({ id, product, options }: { id?: string; product?: P
   const [tab, setTab] = useState<Tab>("basic");
   const [busy, startSaving] = useTransition();
   const [uploading, setUploading] = useState(false);
+
+  const changes = {
+    values: changesOf(values, before),
+    sizes: sizes.map((s) => ({ id: s.id, values: changesOf(s.values, s.before) })),
+    removed,
+  };
+  // A new product starts with one size that is already partly filled in.
+  const [first] = useState(() => JSON.stringify(changes));
+  useUnsaved(JSON.stringify(changes) !== first);
 
   // Changing a field clears its old error.
   const clear = (key: string) => setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== key)));
@@ -49,11 +59,7 @@ export function ProductForm({ id, product, options }: { id?: string; product?: P
 
   const save = () =>
     startSaving(async () => {
-      const problems = await saveProduct(id ?? null, {
-        values: changesOf(values, before),
-        sizes: sizes.map((s) => ({ id: s.id, values: changesOf(s.values, s.before) })),
-        removed,
-      });
+      const problems = await saveProduct(id ?? null, changes);
       if (!problems) return;
       setErrors(problems);
       // Go to the first tab with a mistake, unless there is one here.

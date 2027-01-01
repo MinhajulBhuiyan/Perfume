@@ -34,7 +34,7 @@ export function Hero() {
         <motion.div className={s.copy} style={still ? undefined : { opacity }}>
           <div className={s.words}>
             <h1 className="type-hero">Oud, rose, cedar and sea salt.</h1>
-            {total > 0 && <p>{inWords(total)} {total === 1 ? "perfume" : "perfumes"}{brands.length > 0 && ` from ${brands.length} ${brands.length === 1 ? "brand" : "brands"}`}.</p>}
+            {total > 0 && <p>{inWords(total)} {total === 1 ? "perfume" : "perfumes"}{brands > 0 && ` from ${brands} ${brands === 1 ? "brand" : "brands"}`}.</p>}
             <div className={s.actions}>
               <Link href="/shop" className="btn btn-solid">
                 Shop perfumes <ArrowRight className="size-4" />

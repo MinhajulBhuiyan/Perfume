@@ -6,7 +6,7 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { CartDrawer } from "@/components/layout/cart-drawer";
 import { TryAgain } from "@/components/layout/try-again";
-import { findProducts, getLists } from "@/lib/catalog";
+import { findProducts, getBrands, getLists } from "@/lib/catalog";
 import { connection } from "next/server";
 import "./globals.css";
 
@@ -25,11 +25,12 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
-  const shop = await Promise.all([getLists(), findProducts({ perPage: 1 })]).catch((error) => {
+  const shop = await Promise.all([getLists(), findProducts({ perPage: 1 }), getBrands()]).catch((error) => {
     console.error("Could not read the database:", error instanceof Error ? error.message : "unknown error");
     return null;
   });
-  const { brands = [], categories = [] } = shop?.[0] ?? {};
+  const categories = shop?.[0].categories ?? [];
+  const brands = shop?.[2].length ?? 0;
 
   return (
     <html lang="en-GB" className={`${cormorant.variable} ${hanken.variable}`}>
@@ -40,7 +41,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           </a>
           <Header />
           <main id="main" className="flex-1">{shop ? children : <TryAgain />}</main>
-          <Footer brands={brands.length} categories={categories} />
+          <Footer brands={brands} categories={categories} />
           <CartDrawer />
         </Providers>
       </body>

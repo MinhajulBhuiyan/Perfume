@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { inStock, maxQty, sizeLabel, type Product } from "@/data/products";
+import { canBuy, maxQty, sizeLabel, type Product } from "@/data/products";
 
 export type CartLine = { slug: string; ml: number; units?: number; qty: number; name?: string };
 
@@ -18,15 +18,30 @@ type Cart = {
 
 const same = (l: CartLine, slug: string, ml: number, units = 1) => l.slug === slug && l.ml === ml && (l.units ?? 1) === units;
 
-/** Fit the bag to the current products, and say what had to change. */
+const sizeOf = (product: Product | undefined, line: CartLine) => product?.sizes.find((s) => s.ml === line.ml && s.units === (line.units ?? 1));
+
+/** What a line is today: its product and size, and why it is not for sale any more, if so. Undefined until the product is read. */
+export function lineNow(known: Cart["known"], line: CartLine) {
+  const product = known[line.slug];
+  if (!product) return;
+  const size = sizeOf(product, line);
+  const off = !size ? "This size is not for sale any more" : size.discontinued ? "Discontinued" : "";
+  return { product, size, off };
+}
+
+/** How many items are in the bag, without those that are not for sale any more. */
+export const countOf = ({ lines, known }: Pick<Cart, "lines" | "known">) => lines.reduce((n, l) => n + (lineNow(known, l)?.off ? 0 : l.qty), 0);
+
+/** Fit the bag to the current products, and say what had to change. A size that is not for sale any more stays, marked. */
 function reconcile(lines: CartLine[], products: Product[]) {
   const notices: string[] = [];
   const next = lines.flatMap((line) => {
     const product = products.find((p) => p.slug === line.slug);
-    const size = product?.sizes.find((s) => s.ml === line.ml && s.units === (line.units ?? 1));
+    const size = sizeOf(product, line);
     const label = `${product?.name ?? line.name ?? "A perfume"} (${sizeLabel(line)})`;
-    if (!product || !size) notices.push(`${label} is no longer available. We removed it from your bag.`);
-    else if (!inStock(size)) notices.push(`${label} is out of stock. We removed it from your bag.`);
+    if (!product) notices.push(`${label} is no longer available. We removed it from your bag.`);
+    else if (!size || size.discontinued) return [{ ...line, name: product.name }];
+    else if (!canBuy(size)) notices.push(`${label} is out of stock. We removed it from your bag.`);
     else if (line.qty > maxQty(size)) {
       notices.push(`Only ${maxQty(size)} of ${label} left. We reduced the quantity from ${line.qty}.`);
       return [{ ...line, name: product.name, qty: maxQty(size) }];

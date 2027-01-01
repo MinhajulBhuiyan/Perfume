@@ -7,6 +7,9 @@ export type Parsed = { ok: true; product: Product } | { ok: false; errors: Error
 const text = (v: unknown) =>
   (typeof v === "string" || typeof v === "number" ? String(v) : "").replace(/[\u0000-\u001f\u007f]/g, " ").trim();
 
+/** A longer text may have line breaks. */
+const long = (v: unknown) => (typeof v === "string" ? v : "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").trim();
+
 const bool = (v: unknown, fallback: boolean) => {
   if (typeof v === "boolean") return v;
   const t = text(v).toUpperCase();
@@ -24,11 +27,12 @@ export const isPhoto = (v: string) => {
   }
 };
 
-export function parseProduct(input: Record<string, unknown>): Parsed {
+/** fewestSizes: 0 for the shop, where every size of a product can be switched off. */
+export function parseProduct(input: Record<string, unknown>, fewestSizes = 1): Parsed {
   const errors: Errors = {};
 
-  const required = (key: string, label: string, max: number, optional = false) => {
-    const v = text(input[key]);
+  const required = (key: string, label: string, max: number, optional = false, read = text) => {
+    const v = read(input[key]);
     if (!v && !optional) errors[key] = `${label} is required.`;
     else if (v.length > max) errors[key] = `${label} can be at most ${max} characters.`;
     return v;
@@ -44,8 +48,8 @@ export function parseProduct(input: Record<string, unknown>): Parsed {
   const family = required("family", "Family", 60, true);
   const secondFamily = text(input.secondFamily);
   const line = required("line", "Tagline", 100, true);
-  const description = required("description", "Description", 2000, true);
-  const howToWear = required("howToWear", "How to wear it", 400, true);
+  const description = required("description", "Description", 2000, true, long);
+  const howToWear = required("howToWear", "How to wear it", 400, true, long);
 
   const notes = (key: string, label: string) => {
     const raw = input[key];
@@ -64,7 +68,7 @@ export function parseProduct(input: Record<string, unknown>): Parsed {
   if (notesImage && !isPhoto(notesImage)) errors.notesImage = "Leave empty, upload a photo, or paste an https:// link.";
 
   const rawSizes = Array.isArray(input.sizes) ? (input.sizes as Record<string, unknown>[]) : [];
-  if (rawSizes.length < 1 || rawSizes.length > 6) errors.sizes = "Give between 1 and 6 sizes.";
+  if (rawSizes.length < fewestSizes || rawSizes.length > 6) errors.sizes = "Give between 1 and 6 sizes.";
   const sizes: Size[] = rawSizes.map((s, i) => {
     const ml = num(s?.ml);
     const price = num(s?.price);
@@ -75,7 +79,9 @@ export function parseProduct(input: Record<string, unknown>): Parsed {
     else if (!(price > 0 && price <= 10000 && Math.abs(price * 100 - Math.round(price * 100)) < 1e-6)) errors[`size${i}`] = "Price must be above 0, with at most 2 decimals.";
     else if (stock !== null && (!Number.isInteger(stock) || stock < 0 || stock > 100000)) errors[`size${i}`] = "Stock must be empty, or a whole number, 0 or more.";
     else if (!Number.isInteger(units) || units < 1 || units > 1000) errors[`size${i}`] = "Bottles per pack must be a whole number.";
-    return { ml, units, price, stock };
+    const was = num(s?.was);
+    const image = text(s?.image);
+    return { ml, units, price, stock, was: was > price ? was : null, backorder: s?.backorder === true, discontinued: s?.discontinued === true, image: isPhoto(image) ? image : "" };
   });
   if (new Set(sizes.map((s) => `${s.ml}x${s.units}`)).size !== sizes.length) errors.sizes = "Each size can be listed only once.";
   sizes.sort((a, b) => a.ml - b.ml || a.units - b.units);
@@ -99,7 +105,7 @@ export function parseProduct(input: Record<string, unknown>): Parsed {
     ok: true,
     product: {
       id, slug, name, brand, categories, photos, family, secondFamily, line, description, howToWear, notes: { top, heart, base }, sizes, image, notesImage,
-      visible: visible!, bestSeller: bestSeller!, addedOrder,
+      visible: visible!, bestSeller: bestSeller!, addedOrder, newArrival: input.newArrival === true, popular: input.popular === true,
     },
   };
 }
