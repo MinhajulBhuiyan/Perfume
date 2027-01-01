@@ -1,0 +1,102 @@
+// Every product read from or written to storage goes through parseProduct.
+import { familyNames, type Family, type Product, type Size } from "./products.ts";
+
+export type Errors = Record<string, string>;
+export type Parsed = { ok: true; product: Product } | { ok: false; errors: Errors };
+
+const STORE_PHOTO = /^\/images\/(products|notes)\/[a-z0-9-]+\.webp$/;
+
+const text = (v: unknown) =>
+  (typeof v === "string" || typeof v === "number" ? String(v) : "").replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+
+const bool = (v: unknown, fallback: boolean) => {
+  if (typeof v === "boolean") return v;
+  const t = text(v).toUpperCase();
+  return t === "TRUE" ? true : t === "FALSE" ? false : t === "" ? fallback : null;
+};
+
+const num = (v: unknown) => (typeof v === "number" ? v : /^\d+(\.\d+)?$/.test(text(v)) ? Number(text(v)) : NaN);
+
+export const isPhoto = (v: string) => {
+  if (STORE_PHOTO.test(v)) return true;
+  if (v.length > 500 || /\s/.test(v)) return false;
+  try {
+    return new URL(v).protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+export function parseProduct(input: Record<string, unknown>): Parsed {
+  const errors: Errors = {};
+
+  const required = (key: string, label: string, max: number) => {
+    const v = text(input[key]);
+    if (!v) errors[key] = `${label} is required.`;
+    else if (v.length > max) errors[key] = `${label} can be at most ${max} characters.`;
+    return v;
+  };
+
+  const id = text(input.id);
+  const slug = text(input.slug);
+  for (const [key, v] of [["id", id], ["slug", slug]] as const) {
+    if (!/^[a-z0-9-]{1,60}$/.test(v)) errors[key] = `${key} must be 1 to 60 small letters, numbers or hyphens.`;
+  }
+
+  const name = required("name", "Name", 60);
+  const family = text(input.family) as Family;
+  if (!familyNames.includes(family)) errors.family = `Family must be one of: ${familyNames.join(", ")}.`;
+  const line = required("line", "Tagline", 100);
+  const description = required("description", "Description", 600);
+  const howToWear = required("howToWear", "How to wear it", 400);
+
+  const notes = (key: string, label: string) => {
+    const raw = input[key];
+    const list = (Array.isArray(raw) ? raw.map(text) : text(raw).split(",").map((n) => n.trim())).filter(Boolean);
+    if (!list.length) errors[key] = `Add at least one ${label} note.`;
+    else if (list.length > 8) errors[key] = `At most 8 ${label} notes.`;
+    else if (list.some((n) => n.length > 40 || n.includes(","))) errors[key] = `Each ${label} note can be at most 40 characters.`;
+    return list;
+  };
+  const top = notes("top", "top");
+  const heart = notes("heart", "heart");
+  const base = notes("base", "base");
+
+  const image = text(input.image);
+  if (!isPhoto(image)) errors.image = "Choose a store photo, or paste a link that starts with https://";
+  const notesImage = text(input.notesImage);
+  if (notesImage && !isPhoto(notesImage)) errors.notesImage = "Leave empty, choose a store photo, or paste an https:// link.";
+
+  const rawSizes = Array.isArray(input.sizes) ? (input.sizes as Record<string, unknown>[]) : [];
+  if (rawSizes.length < 1 || rawSizes.length > 4) errors.sizes = "Give between 1 and 4 sizes.";
+  const sizes: Size[] = rawSizes.map((s, i) => {
+    const ml = num(s?.ml);
+    const price = num(s?.price);
+    const stock = num(s?.stock);
+    if (!Number.isInteger(ml) || ml < 1 || ml > 1000) errors[`size${i}`] = "Size must be a whole number of ml, 1 to 1000.";
+    else if (!(price > 0 && price <= 10000 && Math.abs(price * 100 - Math.round(price * 100)) < 1e-6)) errors[`size${i}`] = "Price must be above 0, with at most 2 decimals.";
+    else if (!Number.isInteger(stock) || stock < 0 || stock > 100000) errors[`size${i}`] = "Stock must be a whole number, 0 or more.";
+    return { ml, price, stock };
+  });
+  if (new Set(sizes.map((s) => s.ml)).size !== sizes.length) errors.sizes = "Each size can be listed only once.";
+  sizes.sort((a, b) => a.ml - b.ml);
+
+  const visible = bool(input.visible, false);
+  const bestSeller = bool(input.bestSeller, false);
+  const ownPhoto = bool(input.ownPhoto, false);
+  for (const [key, v] of [["visible", visible], ["bestSeller", bestSeller], ["ownPhoto", ownPhoto]] as const) {
+    if (v === null) errors[key] = `${key} must be TRUE or FALSE.`;
+  }
+
+  const addedOrder = text(input.addedOrder) === "" ? 0 : num(input.addedOrder);
+  if (!Number.isInteger(addedOrder) || addedOrder < 0) errors.addedOrder = "Added order must be a whole number.";
+
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return {
+    ok: true,
+    product: {
+      id, slug, name, family, line, description, howToWear, notes: { top, heart, base }, sizes, image, notesImage,
+      visible: visible!, bestSeller: bestSeller!, ownPhoto: ownPhoto!, addedOrder,
+    },
+  };
+}

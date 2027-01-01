@@ -1,26 +1,34 @@
-// All sample data lives in this file. Names, notes and prices are invented.
-// Image paths and photo framing are in apps/store/src/data/products.ts.
-// `ownPhoto: true` removes the "Sample image" label and the sample crop in the store.
+// Product types, helpers and the BUILT-IN sample data. Names, notes and prices are invented.
+// The live data is in the Google Sheet (see ./sheets.ts). This list fills the Sheet once
+// (npm run seed) and is what the store shows if the Sheet cannot be reached.
 
-export type Family = "Oud" | "Floral" | "Woody" | "Fresh";
+export const familyNames = ["Oud", "Floral", "Woody", "Fresh"] as const;
+export type Family = (typeof familyNames)[number];
+
+export type Size = { ml: number; price: number; stock: number };
 
 export type Product = {
+  id: string;
   slug: string;
   name: string;
   family: Family;
-  line: string;
+  line: string; // the tagline
   description: string;
+  howToWear: string;
   notes: { top: string[]; heart: string[]; base: string[] };
-  sizes: { ml: number; price: number }[];
+  sizes: Size[]; // smallest first
+  image: string; // a store photo (/images/...) or an https link
+  notesImage: string; // ingredient photo for ORVEL; may be empty
+  visible: boolean;
   addedOrder: number; // higher is newer
-  bestSeller?: boolean;
-  ownPhoto?: boolean;
+  bestSeller: boolean;
+  ownPhoto: boolean; // false: labelled "Sample image" in the store
 };
 
-const sizes = (small: number) => [
-  { ml: 30, price: small },
-  { ml: 50, price: small + 18 },
-  { ml: 100, price: small + 44 },
+const sizes = (small: number): Size[] => [
+  { ml: 30, price: small, stock: 20 },
+  { ml: 50, price: small + 18, stock: 20 },
+  { ml: 100, price: small + 44, stock: 20 },
 ];
 
 export const families: { name: Family; mood: string }[] = [
@@ -30,7 +38,9 @@ export const families: { name: Family; mood: string }[] = [
   { name: "Fresh", mood: "Citrus, sea salt and tea" },
 ];
 
-export const products: Product[] = [
+type Seed = Pick<Product, "slug" | "name" | "family" | "line" | "description" | "notes" | "sizes" | "addedOrder"> & { bestSeller?: boolean };
+
+const seed: Seed[] = [
   {
     slug: "amber-vigil", name: "Amber Vigil", family: "Oud",
     line: "Smoked oud over warm amber",
@@ -89,7 +99,25 @@ export const products: Product[] = [
   },
 ];
 
-export const getProduct = (slug: string) => products.find((p) => p.slug === slug);
+export const HOW_TO_WEAR = "Spray on pulse points from about 15 cm. Let it dry without rubbing.";
+
+export const builtInProducts: Product[] = seed.map((p) => ({
+  ...p,
+  id: p.slug,
+  howToWear: HOW_TO_WEAR,
+  image: `/images/products/${p.slug}.webp`,
+  notesImage: `/images/notes/${p.slug}.webp`,
+  visible: true,
+  bestSeller: p.bestSeller ?? false,
+  ownPhoto: false,
+}));
+
+/** Photos that ship with the store, for the operator panel's photo picker. */
+export const storePhotos = {
+  bottle: seed.map((p) => `/images/products/${p.slug}.webp`),
+  notes: seed.map((p) => `/images/notes/${p.slug}.webp`),
+};
+
 export const fromPrice = (p: Product) => p.sizes[0].price;
 export const allNotes = (p: Product) => [...p.notes.top, ...p.notes.heart, ...p.notes.base];
 export const searchProducts = (list: Product[], query: string) => {

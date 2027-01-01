@@ -9,7 +9,9 @@
   "scripts": {
     "dev": "concurrently --kill-others --names store,admin \"npm run dev -w @perfume/store\" \"npm run dev -w @perfume/admin\"",
     "build": "npm run build -w @perfume/store -w @perfume/admin",
-    "lint": "npm run lint -w @perfume/store -w @perfume/admin"
+    "lint": "npm run lint -w @perfume/store -w @perfume/admin",
+    "seed": "node packages/shared/scripts/seed.ts",
+    "setup-env": "node scripts/setup-env.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

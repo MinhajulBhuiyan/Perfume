@@ -4,7 +4,8 @@ import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ProductCard } from "@/components/product/product-card";
-import { products, type Family } from "@/data/products";
+import type { Family } from "@/data/products";
+import { useCatalog } from "@/components/catalog";
 import { Reveal } from "./reveal";
 
 type Answer = { label: string; hint: string; scores: Family[] };
@@ -40,6 +41,7 @@ const questions: { title: string; answers: Answer[] }[] = [
 ];
 
 export function ScentFinder() {
+  const { products } = useCatalog();
   const [open, setOpen] = useState(false);
   const [picks, setPicks] = useState<Answer[]>([]);
   const question = questions[picks.length];
@@ -48,6 +50,8 @@ export function ScentFinder() {
   const matches = [...products]
     .sort((a, b) => score(b.family) - score(a.family) || Number(picks[0]?.scores.includes(b.family)) - Number(picks[0]?.scores.includes(a.family)))
     .slice(0, 2);
+
+  if (!products.length) return null;
 
   return (
     <section className="shell section-pad">

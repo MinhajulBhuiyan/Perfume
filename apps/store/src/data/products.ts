@@ -1,14 +1,14 @@
-// Product data is shared with the operator panel: edit it in packages/shared/src/products.ts.
-// This file passes it on and adds what only the store needs: its images.
-// Each perfume has ONE bottle photo, public/images/products/<slug>.webp, used everywhere.
-// The current ones are unlicensed SAMPLES: replace them before the site goes live.
-import type { Family, Product } from "@perfume/shared";
+// What only the store needs on top of the shared product data: images, framing, stand-ins.
+// Live products come from the Google Sheet. Client components read them with useCatalog().
+import { builtInProducts, type Family, type Product } from "@perfume/shared";
 
-export * from "@perfume/shared";
+export { allNotes, families, fromPrice, money, searchProducts, type Family, type Product } from "@perfume/shared";
 
 export const familyImage = (f: Family) => `/images/mood/${f.toLowerCase()}.jpg`;
-export const productImage = (p: { slug: string }) => `/images/products/${p.slug}.webp`;
-export const noteImage = (p: { slug: string }) => `/images/notes/${p.slug}.webp`;
+export const productImage = (p: Product) => p.image;
+export const noteImage = (p: Product) => p.notesImage || p.image;
+/** A linked photo from another website is shown as it is, without resizing. */
+export const isRemote = (src: string) => src.startsWith("https://");
 
 /** Framing and background colour of each sample photo. [zoom, shift x, shift y, colour] */
 const samples: Record<string, [number, number, number, string]> = {
@@ -21,7 +21,26 @@ const samples: Record<string, [number, number, number, string]> = {
   "fig-and-smoke": [1.2, 0, -0.02, "#e5cec6"],
   "first-frost": [1.2, 0, -0.02, "#e5cec5"],
 };
+// Framing belongs to the photo, so it follows the photo to whichever product uses it.
 export const photoFrame = (p: Product) => {
-  const [zoom, x, y, tint] = (!p.ownPhoto && samples[p.slug]) || [1, 0, 0, undefined];
+  const photo = p.image.match(/^\/images\/products\/(.+)\.webp$/)?.[1] ?? "";
+  const [zoom, x, y, tint] = (!p.ownPhoto && samples[photo]) || [1, 0, 0, undefined];
   return { transform: `translate(${x * 100}%, ${y * 100}%) scale(${zoom})`, tint };
 };
+
+/**
+ * The perfumes a design asks for by name. If one is hidden or deleted, another from
+ * the same family stands in, then any other. Fewer come back only if there are too few.
+ */
+export function standIns(products: Product[], slugs: string[]): Product[] {
+  const used = new Set(slugs.filter((slug) => products.some((p) => p.slug === slug)));
+  return slugs.flatMap((slug) => {
+    const named = products.find((p) => p.slug === slug);
+    if (named) return [named];
+    const family = builtInProducts.find((p) => p.slug === slug)?.family;
+    const other = products.find((p) => p.family === family && !used.has(p.slug)) ?? products.find((p) => !used.has(p.slug));
+    if (!other) return [];
+    used.add(other.slug);
+    return [other];
+  });
+}

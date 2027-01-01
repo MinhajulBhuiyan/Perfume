@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { animate, motion, useIsPresent, type Transition, type Variants } from "motion/react";
-import { fromPrice, money, noteImage, photoFrame, productImage, type Product } from "@/data/products";
+import { fromPrice, isRemote, money, noteImage, photoFrame, productImage, type Product } from "@/data/products";
 import { QuickView } from "@/components/product/quick-view";
 import { ease, type Layout, type Rect } from "./layout";
 import s from "./orvel.module.css";
@@ -124,8 +124,8 @@ export function Oval({ L, product, rect, side = 0, variants, transition, still, 
         }}
       >
         <span ref={disc} className={s.disc} style={{ background: frame.tint }}>
-          <Image src={productImage(product)} alt="" fill sizes="(max-width: 600px) 50vw, 25vw" style={{ transform: frame.transform, visibility: face ? "hidden" : undefined }} />
-          <Image src={noteImage(product)} alt="" fill sizes="(max-width: 600px) 50vw, 25vw" style={{ transform: "translateY(2%) scale(1.04)", visibility: face ? "visible" : "hidden" }} />
+          <Image src={productImage(product)} unoptimized={isRemote(productImage(product))} alt="" fill sizes="(max-width: 600px) 50vw, 25vw" style={{ transform: frame.transform, visibility: face ? "hidden" : undefined }} />
+          <Image src={noteImage(product)} unoptimized={isRemote(noteImage(product))} alt="" fill sizes="(max-width: 600px) 50vw, 25vw" style={{ transform: product.notesImage ? "translateY(2%) scale(1.04)" : frame.transform, visibility: face ? "visible" : "hidden" }} />
         </span>
         {price}
         {!side && (

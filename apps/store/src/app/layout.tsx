@@ -5,6 +5,7 @@ import { Providers } from "@/components/layout/providers";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { CartDrawer } from "@/components/layout/cart-drawer";
+import { getCatalog } from "@/lib/catalog";
 import "./globals.css";
 
 const cormorant = Cormorant_Upright({ variable: "--font-cormorant", subsets: ["latin"], weight: ["500", "600"] });
@@ -20,11 +21,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const { products, live } = await getCatalog();
+
   return (
     <html lang="en-GB" className={`${cormorant.variable} ${hanken.variable}`}>
       <body className="flex min-h-dvh flex-col overflow-x-clip">
-        <Providers>
+        <Providers products={products} live={live}>
           <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-blush focus:px-5 focus:py-3">
             Skip to content
           </a>

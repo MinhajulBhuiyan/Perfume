@@ -2,15 +2,19 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { brand } from "@/config/brand";
-import { fromPrice, getProduct, products } from "@/data/products";
+import { fromPrice } from "@/data/products";
+import { getCatalog } from "@/lib/catalog";
 import { BuyBox } from "@/components/product/buy-box";
 import { Gallery } from "@/components/product/gallery";
 import { ProductCard } from "@/components/product/product-card";
 
-export const generateStaticParams = () => products.map((p) => ({ slug: p.slug }));
+const find = async (slug: string) => {
+  const { products } = await getCatalog();
+  return { products, product: products.find((p) => p.slug === slug) };
+};
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
-  const product = getProduct((await params).slug);
+  const { product } = await find((await params).slug);
   if (!product) return {};
   return {
     title: product.name,
@@ -20,7 +24,7 @@ export async function generateMetadata({ params }: PageProps<"/product/[slug]">)
 }
 
 export default async function ProductPage({ params }: PageProps<"/product/[slug]">) {
-  const product = getProduct((await params).slug);
+  const { products, product } = await find((await params).slug);
   if (!product) notFound();
 
   const related = [...products]
@@ -45,7 +49,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
 
   return (
     <div className="pt-18">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <div className="shell grid gap-10 py-6 md:grid-cols-[1.15fr_1fr] lg:gap-20">
         <Gallery key={product.slug} product={product} />
         <div className="md:py-8">
@@ -67,7 +71,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
             ))}
           </dl>
           {[
-            ["How to wear it", "Spray on pulse points from about 15 cm. Let it dry without rubbing."],
+            ["How to wear it", product.howToWear],
             ["Delivery and returns", "To be confirmed with the company before launch."],
           ].map(([title, body]) => (
             <details key={title} className="group border-b">

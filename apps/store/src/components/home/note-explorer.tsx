@@ -6,11 +6,11 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Photo } from "@/components/product/photo";
-import { getProduct } from "@/data/products";
+import { standIns, type Product } from "@/data/products";
+import { useCatalog } from "@/components/catalog";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
-const product = getProduct("amber-vigil")!;
 const stages = [
   { key: "top", label: "Top notes", when: "First minutes", text: "The bright opening. It arrives fast and leaves first.", image: "/images/mood/saffron.jpg", alt: "Saffron threads" },
   { key: "heart", label: "Heart notes", when: "After half an hour", text: "The character of the scent, once the opening settles.", image: "/images/mood/floral.jpg", alt: "A rose resting on stone" },
@@ -18,6 +18,11 @@ const stages = [
 ] as const;
 
 export function NoteExplorer() {
+  const [product] = standIns(useCatalog().products, ["amber-vigil"]);
+  return product ? <Notes product={product} /> : null;
+}
+
+function Notes({ product }: { product: Product }) {
   const section = useRef<HTMLElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
   const [active, setActive] = useState(0);

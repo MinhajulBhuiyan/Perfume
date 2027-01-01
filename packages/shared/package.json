@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "exports": {
-    ".": "./src/products.ts"
-  }
+    ".": "./src/products.ts",
+    "./validate": "./src/validate.ts",
+    "./server": "./src/server.ts"
+  },
+  "type": "module"
 }

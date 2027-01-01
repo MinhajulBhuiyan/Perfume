@@ -10,11 +10,12 @@ import { Reveal } from "@/components/home/reveal";
 import { ProductCard } from "@/components/product/product-card";
 import { BuyBox } from "@/components/product/buy-box";
 import { Photo, ProductPhoto } from "@/components/product/photo";
-import { getProduct, products } from "@/data/products";
+import { standIns } from "@/data/products";
+import { getCatalog } from "@/lib/catalog";
 
-const features = [getProduct("amber-vigil")!, getProduct("jasmine-atlas")!];
-
-export default function Home() {
+export default async function Home() {
+  const { products } = await getCatalog();
+  const features = standIns(products, ["amber-vigil", "jasmine-atlas"]);
   const rest = products.filter((p) => !features.includes(p)).sort((a, b) => b.addedOrder - a.addedOrder).slice(0, 4);
 
   return (
@@ -50,21 +51,23 @@ export default function Home() {
 
       <NoteExplorer />
 
-      <section className="shell section-pad !pb-0" aria-labelledby="more">
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-          <h2 id="more" className="type-h2">Newest perfumes</h2>
-          <Link href="/shop" className="link type-label flex items-center gap-2 whitespace-nowrap">
-            View all <ArrowRight className="size-4" />
-          </Link>
-        </div>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4">
-          {rest.map((p, i) => (
-            <Reveal key={p.slug} delay={i * 0.08}>
-              <ProductCard product={p} />
-            </Reveal>
-          ))}
-        </div>
-      </section>
+      {rest.length > 0 && (
+        <section className="shell section-pad !pb-0" aria-labelledby="more">
+          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+            <h2 id="more" className="type-h2">Newest perfumes</h2>
+            <Link href="/shop" className="link type-label flex items-center gap-2 whitespace-nowrap">
+              View all <ArrowRight className="size-4" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4">
+            {rest.map((p, i) => (
+              <Reveal key={p.slug} delay={i * 0.08}>
+                <ProductCard product={p} />
+              </Reveal>
+            ))}
+          </div>
+        </section>
+      )}
 
       <ScentFinder />
 

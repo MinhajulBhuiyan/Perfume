@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import { photoFrame, productImage, type Product } from "@/data/products";
+import { isRemote, photoFrame, productImage, type Product } from "@/data/products";
 
 type Props = {
   src: string;
@@ -24,6 +24,7 @@ export function Photo({ src, alt, sizes, className, imageClassName, style }: Pro
         alt={alt}
         fill
         sizes={sizes}
+        unoptimized={isRemote(src)}
         onLoad={() => setLoaded(true)}
         className={cn("object-cover transition-[opacity,scale,translate] duration-700", loaded ? "opacity-100" : "opacity-0", imageClassName)}
       />

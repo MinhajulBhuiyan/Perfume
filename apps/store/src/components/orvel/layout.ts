@@ -44,7 +44,11 @@ export function slots(L: Layout, n: number): Rect[] {
     const at = ([x, y, w, h]: number[]) => ({ x: x * X, y: y * u, w: w * u, h: h * u });
     if (n === 1) return [at([720, 530, 282, 390])];
     if (n === 2) return [at(SLOTS[2]), at(SLOTS[3])];
-    return SLOTS.slice(0, n).map(at);
+    // Past eight, the same arrangement starts again further down.
+    return Array.from({ length: n }, (_, i) => {
+      const [x, y, w, h] = SLOTS[i % SLOTS.length];
+      return at([x, y + 1180 * Math.floor(i / SLOTS.length), w, h]);
+    });
   }
   const cols = mode === "tablet" ? [0.175, 0.5, 0.825] : [0.27, 0.73];
   const w = W * (mode === "tablet" ? 0.235 : 0.355);

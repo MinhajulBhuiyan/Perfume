@@ -5,7 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { brand } from "@/config/brand";
-import { allNotes, money, photoFrame, productImage, products, type Product } from "@/data/products";
+import { allNotes, isRemote, money, photoFrame, productImage, type Product } from "@/data/products";
+import { useCatalog } from "@/components/catalog";
 import { useCart } from "@/lib/cart";
 import { ease, type Layout } from "./layout";
 import s from "./orvel.module.css";
@@ -17,9 +18,12 @@ export function ItemView({ L, product, still, onSwitch, onBack }: Props) {
   const { W, H, u, X, mode, side } = L;
   const wide = mode === "wide";
   const add = useCart((c) => c.add);
+  const { products } = useCatalog();
   const [picked, setPicked] = useState<{ slug: string; ml: number } | null>(null);
-  const ml = picked?.slug === product.slug ? picked.ml : product.sizes[1].ml;
-  const price = product.sizes.find((z) => z.ml === ml)!.price;
+  const usual = [product.sizes[1], ...product.sizes].find((z) => z && z.stock > 0) ?? product.sizes[0];
+  const size = (picked?.slug === product.slug && product.sizes.find((z) => z.ml === picked.ml)) || usual;
+  const { ml, price, stock } = size;
+  const inBag = useCart((c) => c.lines.find((l) => l.slug === product.slug && l.ml === ml)?.qty ?? 0);
 
   const w = wide ? 737 * u : W * (mode === "tablet" ? 0.58 : 0.7);
   const h = wide ? 1112 * u : w * 1.46;
@@ -49,7 +53,7 @@ export function ItemView({ L, product, still, onSwitch, onBack }: Props) {
         <AnimatePresence mode="wait">
           <motion.div key={product.slug} className={s.bigTurn} initial={{ scaleY: 0.2 }} animate={{ scaleY: 1 }} exit={{ scaleY: 0.012 }} transition={t(0.3)}>
             <span className={s.disc} style={{ background: frame.tint }}>
-              <Image src={productImage(product)} alt={`Sample photograph, not the actual ${product.name} bottle`} fill sizes={wide ? "55vw" : "80vw"} preload style={{ transform: frame.transform }} />
+              <Image src={productImage(product)} unoptimized={isRemote(productImage(product))} alt={`Sample photograph, not the actual ${product.name} bottle`} fill sizes={wide ? "55vw" : "80vw"} preload style={{ transform: frame.transform }} />
             </span>
           </motion.div>
         </AnimatePresence>
@@ -83,16 +87,16 @@ export function ItemView({ L, product, still, onSwitch, onBack }: Props) {
           <p className={s.price} style={{ fontSize: wide ? Math.max(30, 56 * u) : 40 }} aria-live="polite">
             {money(price)}
           </p>
-          <button type="button" className={s.add} onClick={() => add(product.slug, ml)}>
-            Add to cart
+          <button type="button" className={s.add} disabled={inBag >= stock} onClick={() => add(product, ml)}>
+            {stock < 1 ? "Out of stock" : inBag >= stock ? "All in your bag" : "Add to cart"}
           </button>
         </div>
         <p className={s.tbc}>Price to be confirmed · Sample image</p>
         <h3>Select size</h3>
         <div className={s.sizes} role="group" aria-label="Size">
           {product.sizes.map((z) => (
-            <button key={z.ml} type="button" aria-pressed={z.ml === ml} onClick={() => setPicked({ slug: product.slug, ml: z.ml })}>
-              {z.ml} ml
+            <button key={z.ml} type="button" aria-pressed={z.ml === ml} disabled={z.stock < 1} onClick={() => setPicked({ slug: product.slug, ml: z.ml })}>
+              {z.ml} ml{z.stock < 1 && " · Out of stock"}
             </button>
           ))}
         </div>
@@ -112,7 +116,7 @@ export function ItemView({ L, product, still, onSwitch, onBack }: Props) {
             .map((p) => (
               <button key={p.slug} type="button" aria-label={p.name} style={{ width: thumb, height: (thumb * 107) / 75, background: photoFrame(p).tint }} onClick={() => onSwitch(p.slug)}>
                 <span>
-                  <Image src={productImage(p)} alt="" fill sizes="80px" style={{ transform: photoFrame(p).transform }} />
+                  <Image src={productImage(p)} unoptimized={isRemote(productImage(p))} alt="" fill sizes="80px" style={{ transform: photoFrame(p).transform }} />
                 </span>
               </button>
             ))}

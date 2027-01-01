@@ -1,1 +1,47 @@
 @import "tailwindcss";
+
+/* The store's colours. Clean and light, no animation. */
+@theme {
+  --color-cream: #f7f2ef;
+  --color-blush: #e6d0c8;
+  --color-brown: #6c533d;
+  --color-brown-deep: #55402e;
+  --color-ink: #241b15;
+  --color-ink-soft: #5c4a3d;
+  --color-line: rgb(36 27 21 / 0.16);
+  --color-danger: #8c2f1c;
+  --font-sans: var(--font-hanken), sans-serif;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-cream text-ink font-sans antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brown);
+    outline-offset: 2px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+}
+
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-brown bg-brown px-5 text-sm font-medium text-cream hover:bg-brown-deep;
+}
+@utility btn-line {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-brown bg-transparent px-5 text-sm font-medium text-brown hover:bg-blush hover:text-ink;
+}
+@utility field {
+  @apply min-h-11 w-full rounded-lg border border-brown/60 bg-white px-3 text-base;
+}
+@utility card {
+  @apply rounded-2xl border border-line bg-white;
+}

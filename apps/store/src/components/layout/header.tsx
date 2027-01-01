@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ArrowUpRight, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { brand } from "@/config/brand";
-import { families, fromPrice, money, products, searchProducts } from "@/data/products";
+import { families, fromPrice, money, searchProducts } from "@/data/products";
+import { useCatalog } from "@/components/catalog";
 import { useCart } from "@/lib/cart";
 import { ProductPhoto } from "@/components/product/photo";
 
@@ -18,6 +19,7 @@ export function Header() {
   const [query, setQuery] = useState("");
   const setCartOpen = useCart((s) => s.setOpen);
   const count = useCart((s) => s.lines.reduce((n, l) => n + l.qty, 0));
+  const { products } = useCatalog();
   const results = searchProducts(products, query).slice(0, 4);
   const close = () => {
     setMenu(false);

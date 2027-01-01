@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import localFont from "next/font/local";
 import { AnimatePresence, motion, useInView, useReducedMotion, type Variants } from "motion/react";
-import { allNotes, getProduct, products, type Product } from "@/data/products";
+import { allNotes, standIns, type Product } from "@/data/products";
+import { useCatalog } from "@/components/catalog";
 import { ease, gridHeight, measure, pairRect, slots, type Layout, type Rect } from "./layout";
 import { Oval } from "./oval";
 import { ItemView } from "./item-view";
@@ -28,8 +29,8 @@ type Move = { reason: "step" | "open" | "filter" | "panel"; dir: number };
 
 const HEADER = 73; // the site header: 4.5rem and its border
 
-function list(cat: number, filter: Filter, tag: string | null): Product[] {
-  const first = categories[cat].pair.map((slug) => getProduct(slug)!);
+function list(products: Product[], cat: number, filter: Filter, tag: string | null): Product[] {
+  const first = standIns(products, categories[cat].pair);
   const all = [...first, ...products.filter((p) => !first.includes(p))];
   if (tag) return all.filter((p) => allNotes(p).some((n) => n.toLowerCase().includes(tag.toLowerCase())));
   return filter === "All" ? all : all.filter((p) => p.family === filter);
@@ -39,6 +40,7 @@ export function Orvel() {
   const wrap = useRef<HTMLElement>(null);
   const probe = useRef<HTMLDivElement>(null);
   const still = useReducedMotion() ?? false;
+  const { products } = useCatalog();
   const [L, setL] = useState<Layout | null>(null);
   const [view, setView] = useState<View>("cat");
   const [cat, setCat] = useState(0);
@@ -161,7 +163,9 @@ export function Orvel() {
   };
 
   const fonts = `${cinzel.variable} ${hanken.variable}`;
-  const shown = list(cat, filter, tag);
+  const shown = list(products, cat, filter, tag);
+  // The product view stays on its perfume; if that one is gone, it moves to another.
+  const [viewed] = standIns(products, [slug]);
   const rects = L ? slots(L, shown.length) : [];
   const height = !L || view === "item" ? undefined : view === "grid" ? gridHeight(L, rects) : L.H;
   const wrapHeight = !L ? "100svh" : pinned ? L.H + stepLength * (categories.length - 0.5) : undefined;
@@ -174,7 +178,7 @@ export function Orvel() {
       {L && !(still && view === "cat") && (
         <div className={`${s.stage} ${pinned ? s.pinned : ""}`} style={{ height }}>
           <AnimatePresence>
-            {view === "item" && (
+            {view === "item" && viewed && (
               <motion.div
                 key="item"
                 className={s.drop}
@@ -184,7 +188,7 @@ export function Orvel() {
                 transition={{ duration: 0.94, ease: ease.drop }}
               >
                 <motion.div initial={still ? false : { y: L.H }} animate={{ y: 0 }} transition={{ duration: 0.94, ease: ease.drop }}>
-                  <ItemView L={L} product={getProduct(slug)!} still={still} onSwitch={setSlug} onBack={back} />
+                  <ItemView L={L} product={viewed} still={still} onSwitch={setSlug} onBack={back} />
                 </motion.div>
               </motion.div>
             )}
@@ -258,7 +262,7 @@ function Board({ L, view, cat, epoch, move, shown, rects, filter, tag, still, se
   const half = W / 2 - x0;
   const lineScale = Math.max(0, Math.min(1, (half - gap) / half)) * (seen ? 1 : 0);
 
-  const pair = categories[cat].pair.map((slug) => getProduct(slug)!);
+  const pair = standIns(useCatalog().products, categories[cat].pair);
   const ovals = grid
     ? shown.map((p, i) => ({ p, rect: rects[i], side: 0, place: i }))
     : pair.map((p, i) => ({ p, rect: pairRect(L, i), side: mode === "phone" ? (i ? -1 : 1) : 0, place: i }));
@@ -396,6 +400,7 @@ function FilterBar({ L, active, onChange, still }: { L: Layout; active: Filter; 
 
 /** Reduced motion: every category in normal flow, nothing pinned. */
 function StillCategories({ L, onOpen, onCategory }: { L: Layout; onOpen: (slug: string) => void; onCategory: (i: number) => void }) {
+  const { products } = useCatalog();
   const w = Math.min(260, L.W * 0.38);
   return (
     <div className={s.flow}>
@@ -405,10 +410,10 @@ function StillCategories({ L, onOpen, onCategory }: { L: Layout; onOpen: (slug: 
             {c.word}
           </button>
           <div className={s.flowPair} style={{ height: w * 1.5 + 70 }}>
-            {c.pair.map((slug, side) => {
+            {standIns(products, c.pair).map((product, side) => {
               const rect = { x: L.W * (side ? 0.72 : 0.28), y: w * 0.75 + 10, w, h: w * 1.5 };
               return (
-                <Oval key={slug} L={L} product={getProduct(slug)!} rect={rect} variants={{ from: at(rect), rest: at(rect), gone: at(rect) }} transition={{ duration: 0 }} still onOpen={() => onOpen(slug)} />
+                <Oval key={product.slug} L={L} product={product} rect={rect} variants={{ from: at(rect), rest: at(rect), gone: at(rect) }} transition={{ duration: 0 }} still onOpen={() => onOpen(product.slug)} />
               );
             })}
           </div>

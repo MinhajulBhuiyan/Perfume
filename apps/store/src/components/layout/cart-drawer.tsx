@@ -6,16 +6,18 @@ import { AnimatePresence, motion } from "motion/react";
 import { Minus, Plus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ProductPhoto } from "@/components/product/photo";
-import { getProduct, money } from "@/data/products";
+import { money } from "@/data/products";
+import { useCatalog } from "@/components/catalog";
 import { useCart } from "@/lib/cart";
 
 export function CartDrawer() {
-  const { lines, open, setOpen, setQty } = useCart();
+  const { lines, notices, open, setOpen, setQty, dismiss } = useCart();
+  const { products } = useCatalog();
   const [note, setNote] = useState(false);
   const items = lines.flatMap((line) => {
-    const product = getProduct(line.slug);
+    const product = products.find((p) => p.slug === line.slug);
     const size = product?.sizes.find((s) => s.ml === line.ml);
-    return product && size ? [{ ...line, product, price: size.price }] : [];
+    return product && size ? [{ ...line, product, price: size.price, stock: size.stock }] : [];
   });
   const count = items.reduce((n, i) => n + i.qty, 0);
   const total = items.reduce((sum, i) => sum + i.price * i.qty, 0);
@@ -28,6 +30,18 @@ export function CartDrawer() {
           <SheetDescription className="type-small">{count ? `${count} ${count === 1 ? "item" : "items"}` : "Nothing here yet"}</SheetDescription>
         </div>
         <div className="flex-1 overflow-y-auto px-6">
+          {notices.length > 0 && (
+            <div role="alert" className="type-small mt-5 rounded-2xl bg-blush p-4">
+              <ul className="space-y-2">
+                {notices.map((n, i) => (
+                  <li key={i}>{n}</li>
+                ))}
+              </ul>
+              <button type="button" onClick={dismiss} className="link type-label mt-3 cursor-pointer">
+                OK
+              </button>
+            </div>
+          )}
           {!items.length && (
             <div className="py-16 text-center">
               <p className="type-h3">Your bag is empty.</p>
@@ -53,13 +67,15 @@ export function CartDrawer() {
                       <p className="type-h3">{i.product.name}</p>
                       <p>{money(i.price * i.qty)}</p>
                     </div>
-                    <p className="type-small text-muted-foreground">{i.ml} ml</p>
+                    <p className="type-small text-muted-foreground">
+                      {i.ml} ml{i.qty >= i.stock && ` · only ${i.stock} in stock`}
+                    </p>
                     <div className="mt-3 flex items-center">
                       <button type="button" className="icon-btn !size-9 border sm:!size-11" aria-label={`Remove one ${i.product.name}`} onClick={() => setQty(i.slug, i.ml, i.qty - 1)}>
                         <Minus className="size-3.5" />
                       </button>
                       <span className="type-small w-8 text-center">{i.qty}</span>
-                      <button type="button" className="icon-btn !size-9 border sm:!size-11" aria-label={`Add one ${i.product.name}`} onClick={() => setQty(i.slug, i.ml, i.qty + 1)}>
+                      <button type="button" disabled={i.qty >= i.stock} className="icon-btn !size-9 border disabled:cursor-default disabled:opacity-40 sm:!size-11" aria-label={`Add one ${i.product.name}`} onClick={() => setQty(i.slug, i.ml, i.qty + 1)}>
                         <Plus className="size-3.5" />
                       </button>
                       <button type="button" className="link type-label ml-auto shrink-0 cursor-pointer max-sm:tracking-wide text-muted-foreground" onClick={() => setQty(i.slug, i.ml, 0)}>

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { getImageProps } from "next/image";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { ArrowRight } from "lucide-react";
+import { useCatalog } from "@/components/catalog";
+import { inWords } from "@/lib/words";
 import s from "./hero.module.css";
 
 const common = { alt: "A clear perfume bottle with a blank label resting among pale stones and driftwood", sizes: "100vw" };
@@ -15,6 +17,7 @@ const tall = getImageProps({ ...common, src: "/images/landing-tall.jpg", width: 
 export function Hero() {
   const ref = useRef<HTMLElement>(null);
   const still = useReducedMotion();
+  const count = useCatalog().products.length;
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
   // As the page moves on, the words fade.
   const opacity = useTransform(scrollYProgress, [0.12, 0.6], [1, 0]);
@@ -31,7 +34,7 @@ export function Hero() {
         <motion.div className={s.copy} style={still ? undefined : { opacity }}>
           <div className={s.words}>
             <h1 className="type-hero">Oud, rose, cedar and sea salt.</h1>
-            <p>Eight perfumes in four scent families, in 30, 50 and 100 ml bottles.</p>
+            <p>{inWords(count)} {count === 1 ? "perfume" : "perfumes"} in four scent families, in 30, 50 and 100 ml bottles.</p>
             <div className={s.actions}>
               <Link href="/shop" className="btn btn-solid">
                 Shop perfumes <ArrowRight className="size-4" />

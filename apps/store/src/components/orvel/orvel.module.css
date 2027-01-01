@@ -72,6 +72,7 @@
 .sizes { display: flex; flex-wrap: wrap; gap: 0.4em; }
 .sizes button { min-height: 32px; padding: 0 0.6em; border: 1px solid transparent; border-radius: 999px; }
 .sizes button[aria-pressed="true"] { border-color: var(--ink); padding: 0 1.4em; }
+.sizes button:disabled, .root .add:disabled { opacity: 0.45; cursor: default; }
 .notes { display: flex; flex-wrap: wrap; gap: 0.5em 1.4em; }
 .thumbs { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 2.2em; }
 .thumbs button { position: relative; border-radius: 50%; }

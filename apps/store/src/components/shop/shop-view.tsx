@@ -5,7 +5,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ProductCard } from "@/components/product/product-card";
-import { families, fromPrice, products, searchProducts, type Family } from "@/data/products";
+import { families, fromPrice, searchProducts, type Family } from "@/data/products";
+import { useCatalog } from "@/components/catalog";
 
 const sorts = {
   featured: "Featured",
@@ -16,6 +17,7 @@ const sorts = {
 const prices = [40, 50, 60];
 
 export function ShopView({ initialFamily }: { initialFamily?: Family }) {
+  const { products } = useCatalog();
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Family[]>(initialFamily ? [initialFamily] : []);
   const [max, setMax] = useState<number | null>(null);
