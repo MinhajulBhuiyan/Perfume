@@ -6,12 +6,12 @@ import { families } from "@/data/products";
 export function Footer() {
   return (
     <>
-      <footer className="border-t pt-16 pb-28">
+      <footer className="border-t pt-16 pb-24">
         <div className="shell grid gap-10 md:grid-cols-[2fr_1fr_1fr]">
           <div>
             <p className="font-display text-2xl">{brand.tagline}.</p>
             <p className="mt-3 max-w-sm text-sm text-muted-foreground">
-              Design prototype. The brand, products and prices are placeholders, and nothing is for sale.
+              Design prototype. The brand, products, prices and sample images are placeholders, and nothing is for sale.
             </p>
           </div>
           <nav aria-label="Shop by family">
@@ -33,16 +33,13 @@ export function Footer() {
             </ul>
           </div>
         </div>
-        <p aria-hidden className="headline mt-14 text-center text-[13vw] leading-none whitespace-nowrap text-foreground/10 uppercase">
-          {brand.name}
-        </p>
       </footer>
       <a
         href={`https://wa.me/${brand.whatsapp}`}
         target="_blank"
         rel="noreferrer"
         aria-label="Message us on WhatsApp (placeholder number)"
-        className="fixed right-4 bottom-4 z-30 grid size-13 place-items-center rounded-full bg-foreground text-background shadow-xl transition-transform hover:scale-105 max-md:[body:has([data-sticky-buy])_&]:bottom-24"
+        className="fixed right-4 bottom-4 z-30 grid size-13 place-items-center bg-foreground text-background transition-transform hover:scale-105 max-md:[body:has([data-sticky-buy])_&]:bottom-24"
       >
         <MessageCircle className="size-5" />
       </a>

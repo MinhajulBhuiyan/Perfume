@@ -5,36 +5,35 @@ import Link from "next/link";
 import { Eye } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { allNotes, fromPrice, money, type Product } from "@/data/products";
-import { ProductImage } from "./bottle";
+import { ProductPhoto } from "./photo";
 import { BuyBox } from "./buy-box";
 
 export function ProductCard({ product, large = false }: { product: Product; large?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <article className="group relative flex h-full flex-col">
-      <div className={`relative flex-1 overflow-hidden bg-stage ${large ? "min-h-96" : ""}`}>
-        <Link href={`/product/${product.slug}`} aria-label={product.name} className="block h-full">
-          <ViewTransition name={`bottle-${product.slug}`} share="morph" default="none">
-            <div className={large ? "absolute inset-6" : "p-5 sm:p-8"}>
-              <ProductImage
+      <div className="relative">
+        <Link href={`/product/${product.slug}`} aria-label={product.name} className="block">
+          <ViewTransition name={`photo-${product.slug}`} share="morph" default="none">
+            <div>
+              <ProductPhoto
                 product={product}
-                className={`w-full transition-transform duration-700 ease-out group-hover:scale-[1.06] group-hover:-rotate-2 ${large ? "h-full" : "aspect-[3/4]"}`}
+                sizes={large ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 25vw, 50vw"}
+                className="aspect-[4/5] w-full"
+                imageClassName="group-hover:scale-[1.04]"
               />
             </div>
           </ViewTransition>
         </Link>
-        <span className="eyebrow pointer-events-none absolute top-4 left-4">{product.family}</span>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger
             aria-label={`Quick view ${product.name}`}
-            className="absolute right-3 bottom-3 grid size-11 cursor-pointer place-items-center rounded-full border bg-background/60 backdrop-blur-md transition-all md:translate-y-2 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+            className="absolute top-2 right-2 grid size-11 cursor-pointer place-items-center bg-background transition-all md:translate-y-2 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
           >
             <Eye className="size-4.5" />
           </DialogTrigger>
-          <DialogContent className="max-h-[90dvh] gap-0 overflow-y-auto border bg-surface/90 p-0 backdrop-blur-2xl sm:max-w-3xl md:grid-cols-2">
-            <div className="hidden bg-stage p-8 md:block">
-              <ProductImage product={product} className="h-full w-full" />
-            </div>
+          <DialogContent className="max-h-[90dvh] gap-0 overflow-y-auto border bg-surface p-0 sm:max-w-3xl md:grid-cols-2">
+            <ProductPhoto product={product} sizes="384px" className="hidden min-h-[28rem] md:block" />
             <div className="p-7 md:p-9">
               <p className="eyebrow">{product.family}</p>
               <DialogTitle className="headline mt-2 text-4xl">{product.name}</DialogTitle>

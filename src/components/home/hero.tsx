@@ -1,57 +1,30 @@
-"use client";
-
-import { useRef } from "react";
 import Link from "next/link";
-import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { ArrowDown, ArrowRight } from "lucide-react";
-import { Bottle } from "@/components/product/bottle";
-
-const ease = [0.22, 1, 0.36, 1] as const;
+import { ArrowRight } from "lucide-react";
+import { Photo } from "@/components/product/photo";
 
 export function Hero() {
-  const ref = useRef<HTMLElement>(null);
-  const still = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const bottleY = useTransform(scrollYProgress, [0, 1], [0, still ? 0 : 120]);
-  const leftX = useTransform(scrollYProgress, [0, 1], [0, still ? 0 : -90]);
-  const rightX = useTransform(scrollYProgress, [0, 1], [0, still ? 0 : 90]);
-  const word = "headline block text-[23vw] leading-[0.85] md:text-[min(12.5vw,13rem)]";
-
   return (
-    <section ref={ref} className="relative flex min-h-svh flex-col overflow-hidden pt-18">
-      {/* light beam */}
-      <div aria-hidden className="absolute -top-1/4 left-1/2 h-[120%] w-[55vw] -translate-x-1/2 rotate-12 bg-linear-to-b from-highlight/25 via-highlight/5 to-transparent blur-3xl" />
-      <div className="relative flex flex-1 flex-col justify-center py-4">
-        <h1 className="pointer-events-none contents md:flex md:w-full md:items-center md:justify-between">
-          <motion.span style={{ x: leftX }} className={`${word} order-1 pl-[5vw] md:-translate-y-16 md:pl-[3vw]`}>
-            Worn
-          </motion.span>
-          <motion.span style={{ x: rightX }} className={`${word} order-3 pr-[5vw] text-right italic md:translate-y-16 md:pr-[3vw]`}>
-            slowly
-          </motion.span>
-        </h1>
-        <motion.div style={{ y: bottleY }} className="pointer-events-none order-2 grid place-items-center md:absolute md:inset-0">
-          <motion.div
-            initial={{ opacity: 0, y: 60, rotate: 6 }}
-            animate={{ opacity: 1, y: 0, rotate: -4 }}
-            transition={{ duration: 1.4, ease }}
-            className="h-[34svh] md:h-[min(62svh,36rem,44vw)]"
-          >
-            <Bottle shape="flacon" liquid="#8a3a1c" name="Amber Vigil" className="h-full" />
-          </motion.div>
-        </motion.div>
-      </div>
-      <div className="shell relative flex flex-col items-start justify-between gap-6 pb-8 md:flex-row md:items-end md:pr-20">
-        <p className="max-w-xs text-muted-foreground">
-          Oud, floral, woody and fresh perfumes, composed to change through the day.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Link href="/shop" className="btn btn-solid">
-            Shop perfumes <ArrowRight className="size-4" />
-          </Link>
-          <a href="#notes" className="btn btn-line">
-            Explore the notes <ArrowDown className="size-4" />
-          </a>
+    <section className="pt-18">
+      <Photo
+        src="/images/hero.jpg"
+        alt="A clear perfume bottle with a blank label resting among pale stones and driftwood"
+        sizes="100vw"
+        preload
+        className="h-[52svh] min-h-80 w-full md:h-[64svh]"
+        imageClassName="object-[62%_55%] md:object-[50%_58%]"
+      />
+      <div className="shell grid gap-6 py-10 md:grid-cols-[1.5fr_1fr] md:items-end md:py-14">
+        <h1 className="headline text-5xl sm:text-6xl lg:text-7xl">Oud, rose, cedar and sea salt.</h1>
+        <div>
+          <p className="max-w-sm text-muted-foreground">
+            Eight perfumes in four scent families, in 30, 50 and 100 ml bottles.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/shop" className="btn btn-solid">
+              Shop perfumes <ArrowRight className="size-4" />
+            </Link>
+            <a href="#notes" className="btn btn-line">Explore the notes</a>
+          </div>
         </div>
       </div>
     </section>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { Minus, Plus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { ProductImage } from "@/components/product/bottle";
+import { ProductPhoto } from "@/components/product/photo";
 import { getProduct, money } from "@/data/products";
 import { useCart } from "@/lib/cart";
 
@@ -19,7 +19,7 @@ export function CartDrawer() {
   });
   const count = items.reduce((n, i) => n + i.qty, 0);
   const total = items.reduce((sum, i) => sum + i.price * i.qty, 0);
-  const qtyButton = "grid size-9 cursor-pointer place-items-center rounded-full hover:bg-foreground/10";
+  const qtyButton = "grid size-9 cursor-pointer place-items-center hover:bg-foreground/10";
 
   return (
     <Sheet open={open} onOpenChange={(v) => { setOpen(v); setNote(false); }}>
@@ -48,9 +48,7 @@ export function CartDrawer() {
                   exit={{ opacity: 0, x: 48 }}
                   className="flex gap-4 border-b py-5"
                 >
-                  <span className="w-20 shrink-0 bg-stage p-1">
-                    <ProductImage product={i.product} className="aspect-[3/4] w-full" />
-                  </span>
+                  <ProductPhoto product={i.product} label={false} sizes="80px" className="aspect-[4/5] w-20 shrink-0 self-start" />
                   <div className="flex flex-1 flex-col">
                     <div className="flex justify-between gap-3">
                       <p className="font-display text-lg">{i.product.name}</p>
@@ -85,7 +83,7 @@ export function CartDrawer() {
               Checkout
             </button>
             <p className="mt-3 text-center text-xs text-muted-foreground" role="status">
-              {note ? "Checkout comes in the next stage. No payment is taken in this prototype." : "Design prototype with sample prices."}
+              {note ? "Checkout comes in the next stage. No payment is taken in this prototype." : "Design prototype with sample images and prices."}
             </p>
           </div>
         )}

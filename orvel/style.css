@@ -1,0 +1,86 @@
+@font-face { font-family: "Cinzel"; src: url("assets/cinzel.woff2") format("woff2"); font-weight: 500; font-display: block; }
+@font-face { font-family: "Hanken Grotesk"; src: url("assets/hanken.woff2") format("woff2"); font-weight: 500; font-display: block; }
+
+:root { --page: #F7F2EF; --oval: #E6D0C8; --brown: #6C533D; --ink: #241B15; --thumb: #D3BBB0; --u: 1px; --fs: 16px; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--page); color: var(--ink); font: 500 var(--fs)/1.2 "Hanken Grotesk", sans-serif; text-transform: uppercase; letter-spacing: .13em; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--brown); outline-offset: 4px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+* { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; }
+
+#nav { position: fixed; z-index: 20; left: 0; right: 0; top: 0; height: 0; }
+#nav button { position: absolute; transform: translateY(-50%); min-height: 24px; white-space: nowrap; }
+#navRight { position: absolute; display: flex; }
+#navRight button { position: static !important; }
+#brand { letter-spacing: .33em !important; }
+
+.view { position: fixed; inset: 0; visibility: hidden; overflow: hidden; z-index: 1; }
+.view.on { visibility: visible; }
+.inner, .clip { position: absolute; inset: 0; }
+.clip { overflow: hidden; }
+
+.line { position: absolute; left: 0; top: 0; width: 100%; height: 1px; pointer-events: none; }
+.line i { position: absolute; top: 0; height: 1px; background: var(--ink); opacity: .72; }
+.line i:first-child { transform-origin: 0 50%; }
+.line i:last-child { transform-origin: 100% 50%; }
+#drop { z-index: 6; visibility: hidden; position: fixed; }
+
+.words button { position: absolute; left: 0; top: 0; font-family: "Cinzel", serif; line-height: 1; letter-spacing: 0; color: var(--brown); white-space: nowrap; }
+
+.oval { position: absolute; left: 0; top: 0; border-radius: 50%; transform-origin: 50% 50%; }
+.oval .disc { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: var(--oval); isolation: isolate; }
+.oval .ph { position: absolute; inset: 0; background-repeat: no-repeat; opacity: var(--photo, 1); }
+.oval .back { visibility: hidden; }
+.oval .cost { position: absolute; left: 50%; top: 50%; white-space: nowrap; letter-spacing: .11em; pointer-events: none; }
+.oval svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; visibility: hidden; }
+.oval text { font-family: "Cinzel", serif; fill: var(--brown); letter-spacing: .02em; }
+.oval .fam { position: absolute; left: 50%; overflow: hidden; white-space: nowrap; pointer-events: none; color: var(--ink); }
+.oval .fam span { display: block; transform: translateY(105%); }
+div.oval { pointer-events: none; }
+
+.grid { position: absolute; left: 0; right: 0; bottom: 0; overflow-x: hidden; overflow-y: auto; }
+.content { position: relative; width: 100%; }
+.headbg { position: absolute; left: 0; right: 0; background: var(--page); }
+.titlemask { position: absolute; left: 0; right: 0; overflow: hidden; text-align: center; }
+.title { font: inherit; }
+.subs { position: absolute; left: 0; right: 0; display: flex; justify-content: center; white-space: nowrap; }
+.subs button { position: relative; height: 32px; min-width: 24px; }
+.subs button::after { content: ""; position: absolute; left: 0; right: .13em; bottom: 5px; height: 1px; background: var(--ink); transform: scaleX(0); transform-origin: 0 50%; transition: transform .4s; }
+.subs button[aria-pressed="true"]::after { transform: scaleX(1); }
+
+.scroller { position: absolute; inset: 0; overflow: hidden; }
+.narrow .scroller { overflow-y: auto; overflow-x: hidden; }
+.big .oval { cursor: default; }
+.col { position: absolute; overflow-y: auto; letter-spacing: .15em; scrollbar-width: none; }
+.narrow .col { overflow: visible; }
+.col .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.col .price { font-family: "Cinzel", serif; letter-spacing: -.02em; line-height: 1; }
+.add { background: var(--brown); color: var(--page) !important; border-radius: 999px; white-space: nowrap; }
+.col h3 { font: inherit; margin: 2em 0 1em; }
+.col h3.accent { color: var(--brown); margin-bottom: .6em; }
+.col p { line-height: 1.58; }
+.col hr { border: 0; height: 1px; background: var(--ink); opacity: .45; margin-top: 2em; }
+.col hr + .copy { margin-top: 2em; }
+.sizes { display: flex; flex-wrap: wrap; gap: .4em; }
+.sizes button { border: 1px solid transparent; border-radius: 999px; min-height: 32px; padding: 0 .5em; }
+.sizes button[aria-pressed="true"] { border-color: var(--ink); padding: 0 1.4em; }
+.notes { display: flex; flex-wrap: wrap; }
+.thumbs { display: flex; flex-wrap: wrap; margin-top: 2.4em; }
+.thumbs button { position: relative; border-radius: 50%; background: var(--oval); }
+.thumbs i { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; }
+.thumbs b { position: absolute; inset: 0; background-repeat: no-repeat; }
+.thumbs button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--page), 0 0 0 4px var(--ink); }
+.pathbg { position: absolute; left: 0; top: 0; background: var(--page); }
+.path { position: absolute; white-space: nowrap; min-height: 24px; }
+.narrow .path, .narrow .pathbg { display: none; }
+
+#filter { position: fixed; z-index: 15; left: 50%; display: flex; transform: translate(-50%, -50%); visibility: hidden; }
+#filter button { position: relative; border-radius: 999px; white-space: nowrap; }
+#pill { position: absolute; left: 0; top: 0; height: 100%; border: 1px solid var(--ink); border-radius: 999px; pointer-events: none; }
+
+#ring { position: fixed; z-index: 50; left: 0; top: 0; border: 2px solid #8B8078; border-radius: 999px; pointer-events: none; visibility: hidden; }
+#ring.press { background: rgba(200,185,176,.55); }
+html.ring, html.ring * { cursor: none !important; }

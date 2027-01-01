@@ -3,8 +3,8 @@
 import { cn } from "@/lib/utils";
 
 const moods = [
-  { id: "nocturne", label: "Nocturne" },
-  { id: "gallery", label: "Gallery" },
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
 ];
 
 const choose = (id: string) => {
@@ -16,16 +16,16 @@ const choose = (id: string) => {
 
 export function ThemeSwitch({ className = "" }: { className?: string }) {
   return (
-    <div role="group" aria-label="Design mood" className={cn("inline-flex rounded-full border p-1", className)}>
+    <div role="group" aria-label="Colour theme" className={cn("inline-flex border p-1", className)}>
       {moods.map((m) => (
         <button
           key={m.id}
           type="button"
           onClick={() => choose(m.id)}
-          className={`min-h-9 cursor-pointer rounded-full px-3.5 text-xs tracking-wide transition-colors ${
-            m.id === "nocturne"
-              ? "[[data-theme=nocturne]_&]:bg-foreground [[data-theme=nocturne]_&]:text-background"
-              : "[[data-theme=gallery]_&]:bg-foreground [[data-theme=gallery]_&]:text-background"
+          className={`min-h-9 cursor-pointer px-3.5 text-sm transition-colors ${
+            m.id === "light"
+              ? "[[data-theme=light]_&]:bg-foreground [[data-theme=light]_&]:text-background"
+              : "[[data-theme=dark]_&]:bg-foreground [[data-theme=dark]_&]:text-background"
           }`}
         >
           {m.label}

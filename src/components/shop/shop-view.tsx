@@ -37,11 +37,10 @@ export function ShopView({ initialFamily }: { initialFamily?: Family }) {
   return (
     <div className="pt-18">
       <header className="shell py-14">
-        <p className="eyebrow mb-3">The collection</p>
         <h1 className="headline text-6xl sm:text-8xl">{picked.length === 1 ? picked[0] : "All perfumes"}</h1>
       </header>
 
-      <div className="sticky top-0 z-20 border-y bg-background/80 backdrop-blur-xl">
+      <div className="sticky top-18 z-20 border-y bg-background">
         <div className="shell flex flex-wrap items-center gap-2 py-3">
           <Sheet>
             <SheetTrigger className="chip flex items-center gap-2">
@@ -83,7 +82,7 @@ export function ShopView({ initialFamily }: { initialFamily?: Family }) {
           <select value={sort} onChange={(e) => setSort(e.target.value as keyof typeof sorts)} aria-label="Sort by" className="chip ml-auto bg-background">
             {Object.entries(sorts).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
-          <label className="flex min-h-11 w-full items-center gap-2 rounded-full border px-4 sm:w-64">
+          <label className="flex min-h-11 w-full items-center gap-2 border px-4 sm:w-64">
             <Search className="size-4 shrink-0" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search names or notes" aria-label="Search names or notes" className="w-full bg-transparent text-base outline-none sm:text-sm" />
           </label>

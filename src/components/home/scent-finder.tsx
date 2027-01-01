@@ -49,16 +49,14 @@ export function ScentFinder() {
     .slice(0, 2);
 
   return (
-    <section className="shell py-24">
-      <div className="relative overflow-hidden rounded-3xl bg-primary px-6 py-16 text-center text-primary-foreground sm:py-24">
-        <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 size-96 -translate-x-1/2 rounded-full border border-current opacity-20" />
-        <div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 size-[36rem] -translate-x-1/2 rounded-full border border-current opacity-10" />
-        <p className="text-xs tracking-[0.28em] uppercase opacity-80">Scent finder</p>
-        <h2 className="headline mx-auto mt-4 max-w-2xl text-4xl sm:text-6xl">Three questions, no jargon</h2>
-        <p className="mx-auto mt-4 max-w-md opacity-85">Tell us a little about your taste and we will suggest two perfumes.</p>
+    <section className="shell py-20 md:py-28">
+      <div className="grid gap-6 border-y py-12 md:grid-cols-[1.5fr_1fr] md:items-center">
+        <h2 className="headline text-4xl sm:text-5xl">Not sure where to start?</h2>
+        <div>
+          <p className="max-w-sm text-muted-foreground">Answer three questions and we will suggest two perfumes.</p>
         <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (v) setPicks([]); }}>
-          <DialogTrigger className="btn mt-8 bg-primary-foreground text-primary">
-            Start <ArrowRight className="size-4" />
+          <DialogTrigger className="btn btn-solid mt-6">
+            Find your scent <ArrowRight className="size-4" />
           </DialogTrigger>
           <DialogContent className="max-h-[90dvh] overflow-y-auto border bg-background p-6 sm:max-w-2xl sm:p-10">
             <p className="eyebrow">{question ? `Question ${picks.length + 1} of ${questions.length}` : "Your matches"}</p>
@@ -67,7 +65,7 @@ export function ScentFinder() {
             {question ? (
               <div key={picks.length} className="grid animate-in grid-cols-2 gap-3 fade-in slide-in-from-right-4 duration-500">
                 {question.answers.map((a) => (
-                  <button key={a.label} type="button" onClick={() => setPicks([...picks, a])} className="min-h-32 cursor-pointer rounded-2xl border bg-surface p-4 text-left transition-colors hover:border-highlight">
+                  <button key={a.label} type="button" onClick={() => setPicks([...picks, a])} className="min-h-32 cursor-pointer border bg-surface p-4 text-left transition-colors hover:border-highlight">
                     <span className="font-display block text-xl">{a.label}</span>
                     <span className="text-sm text-muted-foreground">{a.hint}</span>
                   </button>
@@ -85,6 +83,7 @@ export function ScentFinder() {
             )}
           </DialogContent>
         </Dialog>
+        </div>
       </div>
     </section>
   );

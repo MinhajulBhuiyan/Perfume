@@ -5,16 +5,16 @@ import Link from "next/link";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { Bottle } from "@/components/product/bottle";
+import { Photo } from "@/components/product/photo";
 import { getProduct } from "@/data/products";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const product = getProduct("amber-vigil")!;
 const stages = [
-  { key: "top", label: "Top notes", when: "First minutes", text: "The bright opening. It arrives fast and leaves first.", tint: "#c9772e" },
-  { key: "heart", label: "Heart notes", when: "After half an hour", text: "The character of the scent, once the opening settles.", tint: "#9c3348" },
-  { key: "base", label: "Base notes", when: "Hours later", text: "What stays on skin and fabric into the evening.", tint: "#4f3424" },
+  { key: "top", label: "Top notes", when: "First minutes", text: "The bright opening. It arrives fast and leaves first.", image: "/images/mood/saffron.jpg", alt: "Saffron threads" },
+  { key: "heart", label: "Heart notes", when: "After half an hour", text: "The character of the scent, once the opening settles.", image: "/images/mood/floral.jpg", alt: "A rose resting on stone" },
+  { key: "base", label: "Base notes", when: "Hours later", text: "What stays on skin and fabric into the evening.", image: "/images/mood/oud.jpg", alt: "Incense smoke rising from a wooden holder" },
 ] as const;
 
 export function NoteExplorer() {
@@ -51,11 +51,10 @@ export function NoteExplorer() {
   return (
     <section ref={section} id="notes" aria-labelledby="notes-title" className="relative h-[300svh]">
       <div className="sticky top-0 flex h-svh flex-col overflow-hidden bg-surface">
-        <div aria-hidden className="absolute inset-0 opacity-45 transition-[background-color] duration-1000" style={{ backgroundColor: stage.tint, maskImage: "radial-gradient(circle at 50% 45%, black, transparent 65%)" }} />
         <div className="shell relative grid min-h-0 flex-1 grid-rows-[auto_1fr_auto] gap-4 pt-20 pb-6 md:grid-cols-[1fr_1.1fr_1fr] md:grid-rows-1 md:items-center">
           <div>
-            <p className="eyebrow mb-3">How {product.name} unfolds</p>
-            <h2 id="notes-title" className="headline text-3xl sm:text-5xl">One bottle, three moments</h2>
+            <p className="eyebrow mb-3">How {product.name} changes on skin</p>
+            <h2 id="notes-title" className="headline text-3xl sm:text-5xl">Top, heart and base</h2>
             <ol className="mt-5 flex gap-2 md:mt-10 md:block">
               {stages.map((s, i) => (
                 <li key={s.key} className="flex-1 md:border-t">
@@ -72,13 +71,17 @@ export function NoteExplorer() {
               ))}
             </ol>
           </div>
-          <div className="min-h-0 self-stretch md:py-6">
-            <Bottle shape={product.shape} liquid={product.liquid} name={product.name} className="h-full w-full" />
+          <div className="relative min-h-0 self-stretch md:my-4">
+            {stages.map((s, i) => (
+              <div key={s.key} aria-hidden={i !== active} className={`absolute inset-0 transition-opacity duration-700 ${i === active ? "opacity-100" : "opacity-0"}`}>
+                <Photo src={s.image} alt={s.alt} sizes="(min-width: 768px) 36vw, 100vw" className="h-full w-full" />
+              </div>
+            ))}
           </div>
           <div aria-live="polite">
             <ul key={stage.key} className="animate-in fade-in slide-in-from-bottom-6 duration-700">
               {product.notes[stage.key].map((n) => (
-                <li key={n} className="headline text-3xl italic sm:text-5xl md:mb-3">{n}</li>
+                <li key={n} className="headline text-3xl sm:text-5xl md:mb-3">{n}</li>
               ))}
             </ul>
             <p className="mt-3 max-w-xs text-sm text-muted-foreground">{stage.text}</p>

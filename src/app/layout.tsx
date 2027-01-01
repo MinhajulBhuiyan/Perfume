@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bodoni_Moda, Fraunces, Instrument_Sans, Manrope } from "next/font/google";
+import { Figtree, Libre_Caslon_Display } from "next/font/google";
 import { brand } from "@/config/brand";
 import { Providers } from "@/components/layout/providers";
 import { Header } from "@/components/layout/header";
@@ -7,28 +7,26 @@ import { Footer } from "@/components/layout/footer";
 import { CartDrawer } from "@/components/layout/cart-drawer";
 import "./globals.css";
 
-const bodoni = Bodoni_Moda({ variable: "--font-bodoni", subsets: ["latin"] });
-const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"] });
-const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"] });
-const instrument = Instrument_Sans({ variable: "--font-instrument", subsets: ["latin"] });
+const caslon = Libre_Caslon_Display({ variable: "--font-caslon", subsets: ["latin"], weight: "400" });
+const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: { default: `${brand.name} | ${brand.tagline}`, template: `%s | ${brand.name}` },
   description: brand.description,
-  openGraph: { siteName: brand.name, type: "website", locale: "en_GB", description: brand.description },
+  openGraph: { siteName: brand.name, type: "website", locale: "en_GB", description: brand.description, images: ["/images/hero.jpg"] },
   // Design prototype with invented products: keep it out of search engines.
   robots: { index: false, follow: false },
 };
 
-const restoreTheme = `try{var t=localStorage.getItem("mood");if(t==="gallery"||t==="nocturne")document.documentElement.dataset.theme=t}catch(e){}`;
+const restoreTheme = `try{var t=localStorage.getItem("mood");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en-GB"
-      data-theme="nocturne"
+      data-theme="light"
       suppressHydrationWarning
-      className={`${bodoni.variable} ${manrope.variable} ${fraunces.variable} ${instrument.variable}`}
+      className={`${caslon.variable} ${figtree.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: restoreTheme }} />

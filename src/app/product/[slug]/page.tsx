@@ -54,7 +54,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
             <Link href={`/shop?family=${product.family}`} className="hover:text-foreground">{product.family}</Link>
           </nav>
           <h1 className="headline text-6xl lg:text-7xl">{product.name}</h1>
-          <p className="font-display mt-3 text-xl text-highlight italic">{product.line}</p>
+          <p className="font-display mt-3 text-xl text-highlight">{product.line}</p>
           <p className="mt-6 mb-8 max-w-md text-muted-foreground">{product.description}</p>
           <BuyBox key={product.slug} product={product} sticky />
 

@@ -2,37 +2,24 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useMotionValueEvent, useScroll } from "motion/react";
 import { ArrowUpRight, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { brand } from "@/config/brand";
 import { families, fromPrice, money, products, searchProducts } from "@/data/products";
 import { useCart } from "@/lib/cart";
-import { ProductImage } from "@/components/product/bottle";
+import { ProductPhoto } from "@/components/product/photo";
 import { ThemeSwitch } from "./theme-switch";
 
-const iconButton = "grid size-11 cursor-pointer place-items-center rounded-full transition-colors hover:bg-foreground/10";
+const iconButton = "grid size-11 cursor-pointer place-items-center transition-colors hover:bg-foreground/10";
 const fullScreen =
   "top-0 left-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-y-auto rounded-none bg-background p-0 ring-0 sm:max-w-none";
 
 export function Header() {
-  const [hidden, setHidden] = useState(false);
-  const [solid, setSolid] = useState(false);
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState("");
-  const pathname = usePathname();
   const setCartOpen = useCart((s) => s.setOpen);
   const count = useCart((s) => s.lines.reduce((n, l) => n + l.qty, 0));
-  const { scrollY } = useScroll();
-
-  useMotionValueEvent(scrollY, "change", (y) => {
-    const previous = scrollY.getPrevious() ?? 0;
-    setSolid(y > 24);
-    setHidden(y > 160 && y > previous);
-  });
-
   const results = searchProducts(products, query).slice(0, 4);
   const close = () => {
     setMenu(false);
@@ -41,23 +28,17 @@ export function Header() {
 
   return (
     <>
-      <header
-        onFocus={() => setHidden(false)}
-        style={{ viewTransitionName: "site-header" }}
-        className={`fixed inset-x-0 top-0 z-40 border-b transition-[translate,background-color,border-color] duration-500 ${
-          hidden ? "-translate-y-full" : ""
-        } ${solid || pathname !== "/" ? "bg-background/70 backdrop-blur-xl" : "border-transparent"}`}
-      >
+      <header style={{ viewTransitionName: "site-header" }} className="fixed inset-x-0 top-0 z-40 border-b bg-background/70 backdrop-blur-xl">
         <div className="shell grid h-18 grid-cols-[1fr_auto_1fr] items-center">
           <div className="flex items-center gap-6">
             <button type="button" className={`${iconButton} -ml-2.5`} onClick={() => setMenu(true)} aria-label="Open menu">
               <Menu className="size-5" />
             </button>
-            <Link href="/shop" className="hidden text-xs tracking-[0.2em] uppercase hover:text-highlight md:block">
+            <Link href="/shop" className="hidden text-sm hover:text-highlight md:block">
               Shop
             </Link>
           </div>
-          <Link href="/" className="font-display text-lg tracking-[0.18em] whitespace-nowrap uppercase sm:text-xl">
+          <Link href="/" className="font-display text-2xl whitespace-nowrap">
             {brand.name}
           </Link>
           <div className="flex items-center justify-end">
@@ -68,7 +49,7 @@ export function Header() {
             <button type="button" className={`${iconButton} relative -mr-2.5`} onClick={() => setCartOpen(true)} aria-label={`Open cart, ${count} ${count === 1 ? "item" : "items"}`}>
               <ShoppingBag className="size-5" />
               {count > 0 && (
-                <span className="absolute top-1 right-0.5 grid size-4.5 place-items-center rounded-full bg-primary text-[10px] text-primary-foreground">
+                <span className="absolute top-1 right-0.5 grid size-4.5 place-items-center bg-primary text-[10px] text-primary-foreground">
                   {count}
                 </span>
               )}
@@ -133,9 +114,7 @@ export function Header() {
               {results.map((p) => (
                 <li key={p.slug}>
                   <Link href={`/product/${p.slug}`} onClick={close} className="group block">
-                    <span className="block bg-stage p-4">
-                      <ProductImage product={p} className="aspect-[3/4] w-full transition-transform duration-500 group-hover:scale-105" />
-                    </span>
+                    <ProductPhoto product={p} sizes="(min-width: 1024px) 25vw, 50vw" className="aspect-[4/5]" imageClassName="group-hover:scale-[1.04]" />
                     <span className="font-display mt-3 block text-xl">{p.name}</span>
                     <span className="text-sm text-muted-foreground">From {money(fromPrice(p))}</span>
                   </Link>
