@@ -2,11 +2,22 @@
 
 A clickable design prototype. The brand, products, prices and images are placeholders.
 
-## Preview
-    npm install      # first time only
-    npm run dev      # then open http://localhost:3000
+## Structure
+    apps/store/       the customer website
+    apps/admin/       the operator panel (placeholder)
+    packages/shared/  product data and types used by both apps
 
-## Screens
+One repository, npm workspaces and one lock file at the root.
+
+## Commands (run from the root)
+    npm install      # first time only
+    npm run dev      # store on http://localhost:3000, admin on http://localhost:3001
+    npm run lint     # both apps
+    npm run build    # both apps
+
+To run one app only, add `-w @perfume/store` or `-w @perfume/admin`.
+
+## Store screens
 - `/` home
 - `/shop` search, filters, sorting
 - `/product/amber-vigil` product page and cart
@@ -14,9 +25,9 @@ A clickable design prototype. The brand, products, prices and images are placeho
 The site is light only.
 
 ## What to change
-- Brand name, WhatsApp number: `src/config/brand.ts`
-- Products: `src/data/products.ts`
-- Colours, type scale and buttons: `src/app/globals.css`; fonts: `src/app/layout.tsx`. The ORVEL section keeps its own in `src/components/orvel`
-- Photos: `public/images`, with sources and replacement steps in `IMAGE_CREDITS.md`
+- Products (both apps): `packages/shared/src/products.ts`
+- Brand name, WhatsApp number: `apps/store/src/config/brand.ts`
+- Colours, type scale and buttons: `apps/store/src/app/globals.css`; fonts: `apps/store/src/app/layout.tsx`. The ORVEL section keeps its own in `apps/store/src/components/orvel`
+- Photos: `apps/store/public/images`, with sources and replacement steps in `apps/store/IMAGE_CREDITS.md`
 
 Not included: payments, checkout, accounts, stock, wholesale forms, About and Contact.

@@ -1,35 +1,17 @@
 {
-  "name": "perfume-web",
+  "name": "perfume",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
-  },
-  "dependencies": {
-    "@gsap/react": "^2.1.2",
-    "cn": "^0.5.2",
-    "gsap": "^3.15.1",
-    "lucide-react": "^1.98.0",
-    "motion": "^15.1.0",
-    "next": "16.5.3",
-    "radix-ui": "^1.10.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "shadcn": "^4.24.1",
-    "tw-animate-css": "^1.5.0",
-    "zustand": "^5.1.1"
+    "dev": "concurrently --kill-others --names store,admin \"npm run dev -w @perfume/store\" \"npm run dev -w @perfume/admin\"",
+    "build": "npm run build -w @perfume/store -w @perfume/admin",
+    "lint": "npm run lint -w @perfume/store -w @perfume/admin"
   },
   "devDependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^10",
-    "eslint-config-next": "16.5.3",
-    "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "concurrently": "^10.1.0"
   }
 }

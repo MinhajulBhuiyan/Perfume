@@ -23,7 +23,7 @@ Each file is one quarter of a source sheet.
 1. Save your photo over `public/images/products/<product-name>.webp` (portrait, about 1000 x 1500,
    bottle centred on a plain background). This one file changes everywhere.
 2. Optionally replace `public/images/notes/<product-name>.webp`, shown when an oval is turned over.
-3. In `src/data/products.ts`, add `ownPhoto: true` to that product. This removes the "Sample image" label
+3. In `packages/shared/src/products.ts`, add `ownPhoto: true` to that product. This removes the "Sample image" label
    and the sample cropping.
 4. Delete its row above.
 
