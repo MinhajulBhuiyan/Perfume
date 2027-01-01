@@ -1,31 +1,45 @@
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { Photo } from "@/components/product/photo";
+"use client";
 
+import { useRef } from "react";
+import Link from "next/link";
+import { getImageProps } from "next/image";
+import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { ArrowRight } from "lucide-react";
+import s from "./hero.module.css";
+
+const common = { alt: "A clear perfume bottle with a blank label resting among pale stones and driftwood", sizes: "100vw" };
+const wide = getImageProps({ ...common, src: "/images/landing-wide.jpg", width: 3360, height: 1867 }).props;
+const tall = getImageProps({ ...common, src: "/images/landing-tall.jpg", width: 1600, height: 3120 }).props;
+
+/** Landing: a small picture opens to fill the screen. Nothing here ever holds the scroll. */
 export function Hero() {
+  const ref = useRef<HTMLElement>(null);
+  const still = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
+  // As the page moves on, the words fade.
+  const opacity = useTransform(scrollYProgress, [0.12, 0.6], [1, 0]);
+
   return (
-    <section className="pt-18">
-      <Photo
-        src="/images/hero.jpg"
-        alt="A clear perfume bottle with a blank label resting among pale stones and driftwood"
-        sizes="100vw"
-        preload
-        className="h-[52svh] min-h-80 w-full md:h-[64svh]"
-        imageClassName="object-[62%_55%] md:object-[50%_58%]"
-      />
-      <div className="shell grid gap-6 py-10 md:grid-cols-[1.5fr_1fr] md:items-end md:py-14">
-        <h1 className="headline text-5xl sm:text-6xl lg:text-7xl">Oud, rose, cedar and sea salt.</h1>
-        <div>
-          <p className="max-w-sm text-muted-foreground">
-            Eight perfumes in four scent families, in 30, 50 and 100 ml bottles.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/shop" className="btn btn-solid">
-              Shop perfumes <ArrowRight className="size-4" />
-            </Link>
-            <a href="#notes" className="btn btn-line">Explore the notes</a>
-          </div>
+    <section ref={ref} className={s.hero}>
+      <div className={s.stage}>
+        <div className={s.frame}>
+          <picture>
+            <source media="(min-aspect-ratio: 1/1)" srcSet={wide.srcSet} sizes={wide.sizes} />
+            <img {...tall} alt={tall.alt} className={s.photo} loading="eager" fetchPriority="high" />
+          </picture>
         </div>
+        <motion.div className={s.copy} style={still ? undefined : { opacity }}>
+          <div className={s.words}>
+            <h1 className="type-hero">Oud, rose, cedar and sea salt.</h1>
+            <p>Eight perfumes in four scent families, in 30, 50 and 100 ml bottles.</p>
+            <div className={s.actions}>
+              <Link href="/shop" className="btn btn-solid">
+                Shop perfumes <ArrowRight className="size-4" />
+              </Link>
+              <a href="#notes" className="btn btn-line">Explore the notes</a>
+            </div>
+          </div>
+        </motion.div>
       </div>
     </section>
   );

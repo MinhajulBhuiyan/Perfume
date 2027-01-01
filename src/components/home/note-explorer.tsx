@@ -50,46 +50,46 @@ export function NoteExplorer() {
 
   return (
     <section ref={section} id="notes" aria-labelledby="notes-title" className="relative h-[300svh]">
-      <div className="sticky top-0 flex h-svh flex-col overflow-hidden bg-surface">
-        <div className="shell relative grid min-h-0 flex-1 grid-rows-[auto_1fr_auto] gap-4 pt-20 pb-6 md:grid-cols-[1fr_1.1fr_1fr] md:grid-rows-1 md:items-center">
+      <div className="sticky top-0 flex h-svh flex-col overflow-hidden bg-background">
+        <div className="shell relative grid min-h-0 flex-1 grid-rows-[auto_1fr_auto] gap-4 pt-20 pb-6 lg:grid-cols-[1fr_1.1fr_1fr] lg:grid-rows-1 lg:items-center">
           <div>
             <p className="eyebrow mb-3">How {product.name} changes on skin</p>
-            <h2 id="notes-title" className="headline text-3xl sm:text-5xl">Top, heart and base</h2>
-            <ol className="mt-5 flex gap-2 md:mt-10 md:block">
+            <h2 id="notes-title" className="type-h2">Top, heart and base</h2>
+            <ol className="mt-4 flex gap-2 lg:mt-10 lg:block">
               {stages.map((s, i) => (
-                <li key={s.key} className="flex-1 md:border-t">
+                <li key={s.key} className="flex-1 lg:border-t">
                   <button
                     type="button"
                     onClick={() => jump(i)}
                     aria-current={i === active ? "step" : undefined}
-                    className={`w-full cursor-pointer border-t py-3 text-left transition-opacity md:border-0 md:py-4 ${i === active ? "border-foreground" : "opacity-45"}`}
+                    className={`w-full cursor-pointer border-t py-3 text-left transition-colors lg:border-0 lg:py-4 ${i === active ? "border-foreground" : "text-muted-foreground"}`}
                   >
-                    <span className="font-display block text-base md:text-2xl">{s.label}</span>
-                    <span className="hidden text-sm text-muted-foreground md:block">{s.when}</span>
+                    <span className="type-label lg:type-h3 block">{s.label}</span>
+                    <span className="type-small hidden text-muted-foreground lg:block">{s.when}</span>
                   </button>
                 </li>
               ))}
             </ol>
           </div>
-          <div className="relative min-h-0 self-stretch md:my-4">
+          <div className="relative min-h-0 self-stretch lg:my-4">
             {stages.map((s, i) => (
               <div key={s.key} aria-hidden={i !== active} className={`absolute inset-0 transition-opacity duration-700 ${i === active ? "opacity-100" : "opacity-0"}`}>
-                <Photo src={s.image} alt={s.alt} sizes="(min-width: 768px) 36vw, 100vw" className="h-full w-full" />
+                <Photo src={s.image} alt={s.alt} sizes="(min-width: 1024px) 36vw, 100vw" className="h-full w-full rounded-2xl" imageClassName="photo-warm" />
               </div>
             ))}
           </div>
           <div aria-live="polite">
             <ul key={stage.key} className="animate-in fade-in slide-in-from-bottom-6 duration-700">
               {product.notes[stage.key].map((n) => (
-                <li key={n} className="headline text-3xl sm:text-5xl md:mb-3">{n}</li>
+                <li key={n} className="type-h3 sm:type-h2 lg:mb-3">{n}</li>
               ))}
             </ul>
-            <p className="mt-3 max-w-xs text-sm text-muted-foreground">{stage.text}</p>
-            <Link href={`/product/${product.slug}`} className="btn btn-line mt-5">Discover {product.name}</Link>
+            <p className="type-small mt-3 max-w-xs text-muted-foreground">{stage.text}</p>
+            <Link href={`/product/${product.slug}`} className="btn btn-line mt-4 lg:mt-6">Discover {product.name}</Link>
           </div>
         </div>
         <div className="h-px bg-border">
-          <span ref={bar} className="block h-px origin-left scale-x-0 bg-highlight" />
+          <span ref={bar} className="block h-px origin-left scale-x-0 bg-primary" />
         </div>
       </div>
     </section>

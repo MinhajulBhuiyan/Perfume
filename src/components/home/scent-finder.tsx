@@ -5,6 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ProductCard } from "@/components/product/product-card";
 import { products, type Family } from "@/data/products";
+import { Reveal } from "./reveal";
 
 type Answer = { label: string; hint: string; scores: Family[] };
 
@@ -49,42 +50,42 @@ export function ScentFinder() {
     .slice(0, 2);
 
   return (
-    <section className="shell py-20 md:py-28">
-      <div className="grid gap-6 border-y py-12 md:grid-cols-[1.5fr_1fr] md:items-center">
-        <h2 className="headline text-4xl sm:text-5xl">Not sure where to start?</h2>
+    <section className="shell section-pad">
+      <Reveal className="grid gap-6 border-y py-12 md:grid-cols-[1.5fr_1fr] md:items-center md:py-16">
+        <h2 className="type-h2">Not sure where to start?</h2>
         <div>
           <p className="max-w-sm text-muted-foreground">Answer three questions and we will suggest two perfumes.</p>
         <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (v) setPicks([]); }}>
-          <DialogTrigger className="btn btn-solid mt-6">
+          <DialogTrigger className="btn btn-solid mt-8">
             Find your scent <ArrowRight className="size-4" />
           </DialogTrigger>
-          <DialogContent className="max-h-[90dvh] overflow-y-auto border bg-background p-6 sm:max-w-2xl sm:p-10">
+          <DialogContent className="max-h-[90dvh] overflow-y-auto border bg-background p-6 sm:max-w-2xl sm:p-10 [&>*]:min-w-0">
             <p className="eyebrow">{question ? `Question ${picks.length + 1} of ${questions.length}` : "Your matches"}</p>
-            <DialogTitle className="headline text-3xl sm:text-4xl">{question?.title ?? "Start with these two"}</DialogTitle>
+            <DialogTitle className="type-h2 pr-10">{question?.title ?? "Start with these two"}</DialogTitle>
             <DialogDescription className="sr-only">Scent finder</DialogDescription>
             {question ? (
-              <div key={picks.length} className="grid animate-in grid-cols-2 gap-3 fade-in slide-in-from-right-4 duration-500">
+              <div key={picks.length} className="grid animate-in grid-cols-1 gap-3 min-[420px]:grid-cols-2 fade-in slide-in-from-right-4 duration-500">
                 {question.answers.map((a) => (
-                  <button key={a.label} type="button" onClick={() => setPicks([...picks, a])} className="min-h-32 cursor-pointer border bg-surface p-4 text-left transition-colors hover:border-highlight">
-                    <span className="font-display block text-xl">{a.label}</span>
-                    <span className="text-sm text-muted-foreground">{a.hint}</span>
+                  <button key={a.label} type="button" onClick={() => setPicks([...picks, a])} className="min-h-24 cursor-pointer rounded-2xl border p-5 text-left transition-colors hover:border-primary hover:bg-blush sm:min-h-32">
+                    <span className="type-h3 block">{a.label}</span>
+                    <span className="type-small text-muted-foreground">{a.hint}</span>
                   </button>
                 ))}
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-4" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}>
+              <div className="grid grid-cols-2 gap-3 sm:gap-4" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}>
                 {matches.map((p) => <ProductCard key={p.slug} product={p} />)}
               </div>
             )}
             {picks.length > 0 && (
-              <button type="button" onClick={() => setPicks(picks.slice(0, -1))} className="cursor-pointer justify-self-start text-sm underline underline-offset-4">
+              <button type="button" onClick={() => setPicks(picks.slice(0, -1))} className="type-label cursor-pointer justify-self-start underline underline-offset-4">
                 Back
               </button>
             )}
           </DialogContent>
         </Dialog>
         </div>
-      </div>
+      </Reveal>
     </section>
   );
 }

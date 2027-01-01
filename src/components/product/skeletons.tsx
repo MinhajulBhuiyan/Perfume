@@ -1,4 +1,4 @@
-const bar = "animate-pulse bg-stage";
+const bar = "animate-pulse rounded-2xl bg-blush";
 
 export function ShopSkeleton() {
   return (

@@ -49,20 +49,20 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
       <div className="shell grid gap-10 py-6 md:grid-cols-[1.15fr_1fr] lg:gap-20">
         <Gallery key={product.slug} product={product} />
         <div className="md:py-8">
-          <nav aria-label="Breadcrumb" className="mb-6 text-sm text-muted-foreground">
-            <Link href="/shop" className="hover:text-foreground">Shop</Link> /{" "}
-            <Link href={`/shop?family=${product.family}`} className="hover:text-foreground">{product.family}</Link>
+          <nav aria-label="Breadcrumb" className="type-label mb-6 text-muted-foreground">
+            <Link href="/shop" className="link">Shop</Link> /{" "}
+            <Link href={`/shop?family=${product.family}`} className="link">{product.family}</Link>
           </nav>
-          <h1 className="headline text-6xl lg:text-7xl">{product.name}</h1>
-          <p className="font-display mt-3 text-xl text-highlight">{product.line}</p>
+          <h1 className="type-h1">{product.name}</h1>
+          <p className="type-h3 mt-3 text-primary">{product.line}</p>
           <p className="mt-6 mb-8 max-w-md text-muted-foreground">{product.description}</p>
           <BuyBox key={product.slug} product={product} sticky />
 
           <dl className="mt-10 border-t">
             {layers.map(([label, notes]) => (
-              <div key={label} className="grid grid-cols-[5rem_1fr] gap-4 border-b py-5">
-                <dt className="eyebrow pt-1.5">{label}</dt>
-                <dd className="font-display text-xl">{notes.join(", ")}</dd>
+              <div key={label} className="grid grid-cols-[5.5rem_1fr] gap-4 border-b py-5">
+                <dt className="eyebrow pt-0.5">{label}</dt>
+                <dd>{notes.join(", ")}</dd>
               </div>
             ))}
           </dl>
@@ -71,18 +71,18 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
             ["Delivery and returns", "To be confirmed with the company before launch."],
           ].map(([title, body]) => (
             <details key={title} className="group border-b">
-              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between">
+              <summary className="type-label flex min-h-14 cursor-pointer list-none items-center justify-between">
                 {title}
-                <span aria-hidden className="text-xl transition-transform group-open:rotate-45">+</span>
+                <span aria-hidden className="type-body transition-transform group-open:rotate-45">+</span>
               </summary>
-              <p className="pb-5 text-sm text-muted-foreground">{body}</p>
+              <p className="type-small pb-5 text-muted-foreground">{body}</p>
             </details>
           ))}
         </div>
       </div>
 
-      <section className="shell py-20" aria-labelledby="related">
-        <h2 id="related" className="headline mb-10 text-4xl sm:text-5xl">You may also like</h2>
+      <section className="shell section-pad" aria-labelledby="related">
+        <h2 id="related" className="type-h2 mb-10">You may also like</h2>
         <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4">
           {related.map((p) => <ProductCard key={p.slug} product={p} />)}
         </div>

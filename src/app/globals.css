@@ -2,60 +2,42 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Colours taken from the ORVEL section. The site is light only. */
+:root {
+  color-scheme: light;
+  --cream: #f7f2ef;
+  --blush: #e6d0c8;
+  --brown: #6c533d;
+  --brown-deep: #55402e;
+  --ink: #241b15;
+  --ink-soft: #5c4a3d;
+  --line: rgb(36 27 21 / 0.16);
+
+  --display: var(--font-cormorant), serif;
+  --body: var(--font-hanken), sans-serif;
+  /* Corner radius of cards, panels and dialogs. Controls are pills. */
+  --radius: 1rem;
+}
+
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-popover: var(--surface);
-  --color-popover-foreground: var(--foreground);
-  --color-surface: var(--surface);
-  --color-stage: var(--stage);
-  --color-primary: var(--accent-fill);
-  --color-primary-foreground: var(--accent-on);
-  --color-accent: var(--surface);
-  --color-accent-foreground: var(--foreground);
-  --color-highlight: var(--highlight);
-  --color-muted: var(--surface);
-  --color-muted-foreground: var(--soft);
+  --color-background: var(--cream);
+  --color-foreground: var(--ink);
+  --color-popover: var(--cream);
+  --color-popover-foreground: var(--ink);
+  --color-blush: var(--blush);
+  --color-primary: var(--brown);
+  --color-primary-hover: var(--brown-deep);
+  --color-primary-foreground: var(--cream);
+  --color-accent: var(--blush);
+  --color-accent-foreground: var(--ink);
+  --color-muted: var(--blush);
+  --color-muted-foreground: var(--ink-soft);
   --color-border: var(--line);
-  --color-input: var(--line);
-  --color-ring: var(--highlight);
+  --color-input: var(--brown);
+  --color-ring: var(--brown);
   --font-display: var(--display);
   --font-sans: var(--body);
   --font-heading: var(--display);
-}
-
- /* Still Life: stone, olive and rust. "light" is the default, "dark" is olive-black. */
-:root,
-[data-theme="light"] {
-  color-scheme: light;
-  --background: #ebe6dd;
-  --surface: #f4f1ea;
-  --stage: #d9d2c5;
-  --foreground: #1f241b;
-  --soft: #50564a;
-  --line: rgb(31 36 27 / 0.18);
-  --accent-fill: #2f3826;
-  --accent-on: #f4f1ea;
-  --highlight: #8f4126;
-}
-
-[data-theme="dark"] {
-  color-scheme: dark;
-  --background: #14170f;
-  --surface: #1c2016;
-  --stage: #262b1f;
-  --foreground: #ece7dc;
-  --soft: #adaf9f;
-  --line: rgb(236 231 220 / 0.17);
-  --accent-fill: #a04e2c;
-  --accent-on: #fbf6ee;
-  --highlight: #dd9470;
-}
-
-:root {
-  --display: var(--font-caslon), serif;
-  --body: var(--font-figtree), sans-serif;
-  --radius: 2px;
 }
 
 @layer base {
@@ -64,70 +46,191 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    transition: background-color 0.5s, color 0.5s;
+    line-height: 1.65;
   }
   :focus-visible {
-    outline: 2px solid var(--highlight);
+    outline: 2px solid var(--brown);
     outline-offset: 3px;
   }
 }
 
+/* Type scale. Cormorant is for headings, product names and the logo only. */
+@utility type-hero {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(2.5rem, min(11.5vw, 7svh), 6.5rem);
+  line-height: 1.04;
+  text-wrap: balance;
+  @media (min-aspect-ratio: 1/1) {
+    font-size: clamp(2.5rem, min(6.4vw, 11svh), 6.5rem);
+  }
+}
+@utility type-h1 {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: clamp(2.75rem, 2rem + 3vw, 5rem);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+@utility type-h2 {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: clamp(2.25rem, 1.7rem + 2.2vw, 3.75rem);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+@utility type-h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(1.5rem, 1.35rem + 0.6vw, 1.875rem);
+  line-height: 1.2;
+}
+@utility type-body {
+  font-family: var(--body);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+@utility type-small {
+  font-family: var(--body);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+@utility type-label {
+  font-family: var(--body);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+@utility eyebrow {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--brown);
+}
+
+/* Page margins and section padding */
 @utility shell {
   width: min(100% - 2.5rem, 84rem);
   margin-inline: auto;
+  @media (width >= 48rem) {
+    width: min(100% - 4rem, 84rem);
+  }
+  @media (width >= 64rem) {
+    width: min(100% - 6rem, 84rem);
+  }
 }
-@utility eyebrow {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--highlight);
+@utility section-pad {
+  padding-block: 4rem;
+  @media (width >= 48rem) {
+    padding-block: 6rem;
+  }
+  @media (width >= 64rem) {
+    padding-block: 8rem;
+  }
 }
-@utility headline {
-  font-family: var(--display);
-  font-weight: 400;
-  line-height: 1.04;
-  letter-spacing: -0.01em;
-}
+
+/* Controls */
 @utility btn {
   display: inline-flex;
-  min-height: 3.25rem;
+  min-height: 3rem;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
-  border-radius: 2px;
-  padding-inline: 1.75rem;
-  font-size: 0.95rem;
+  gap: 0.625rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 0.5rem 1.25rem;
+  font-size: 0.8125rem;
   font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
   cursor: pointer;
-  transition: background-color 0.3s, color 0.3s, border-color 0.3s, filter 0.3s;
+  transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+  @media (width >= 40rem) {
+    padding-inline: 1.75rem;
+    letter-spacing: 0.13em;
+  }
 }
 @utility btn-solid {
-  background: var(--accent-fill);
-  color: var(--accent-on);
+  background: var(--brown);
+  border-color: var(--brown);
+  color: var(--cream);
   &:hover {
-    filter: brightness(1.15);
+    background: var(--brown-deep);
+    border-color: var(--brown-deep);
   }
 }
 @utility btn-line {
-  border: 1px solid var(--line);
+  background: var(--cream);
+  border-color: var(--brown);
+  color: var(--brown);
   &:hover {
-    border-color: var(--foreground);
+    background: var(--blush);
+    color: var(--ink);
   }
 }
 @utility chip {
-  min-height: 2.75rem;
+  min-height: 3rem;
   border: 1px solid var(--line);
-  border-radius: 2px;
-  padding-inline: 1.1rem;
-  font-size: 0.85rem;
+  border-radius: 999px;
+  padding-inline: 1.25rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
   cursor: pointer;
+  transition: background-color 0.3s, border-color 0.3s;
+  &:hover {
+    border-color: var(--brown);
+  }
   &[aria-pressed="true"] {
-    background: var(--foreground);
-    border-color: var(--foreground);
-    color: var(--background);
+    border-color: var(--ink);
+    background: var(--blush);
   }
 }
-@utility no-scrollbar {
-  scrollbar-width: none;
+@utility field {
+  min-height: 3rem;
+  border: 1px solid var(--brown);
+  border-radius: 999px;
+  padding-inline: 1.25rem;
+  font-size: 1rem;
+  background: transparent;
+  &::placeholder {
+    color: var(--ink-soft);
+  }
+}
+@utility icon-btn {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.3s;
+  &:hover {
+    background: var(--blush);
+  }
+}
+/* A link whose underline draws in on hover (its own, or a parent marked "group"). */
+@utility link {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  padding-bottom: 2px;
+  transition: background-size 0.4s;
+  &:hover,
+  :is(.group:hover, .group:focus-visible) & {
+    background-size: 100% 1px;
+  }
+}
+
+/* One warm treatment for the darker mood photographs. */
+@utility photo-warm {
+  filter: sepia(0.14) saturate(0.94) brightness(1.05) contrast(0.97);
 }
 
 ::view-transition-group(.morph) {

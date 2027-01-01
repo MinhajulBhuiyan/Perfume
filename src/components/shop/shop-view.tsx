@@ -36,8 +36,8 @@ export function ShopView({ initialFamily }: { initialFamily?: Family }) {
 
   return (
     <div className="pt-18">
-      <header className="shell py-14">
-        <h1 className="headline text-6xl sm:text-8xl">{picked.length === 1 ? picked[0] : "All perfumes"}</h1>
+      <header className="shell py-12 md:py-20">
+        <h1 className="type-h1">{picked.length === 1 ? picked[0] : "All perfumes"}</h1>
       </header>
 
       <div className="sticky top-18 z-20 border-y bg-background">
@@ -46,9 +46,9 @@ export function ShopView({ initialFamily }: { initialFamily?: Family }) {
             <SheetTrigger className="chip flex items-center gap-2">
               <SlidersHorizontal className="size-4" /> Filter{active > 0 && ` (${active})`}
             </SheetTrigger>
-            <SheetContent side="left" className="overflow-y-auto bg-background p-6">
-              <SheetTitle className="headline text-3xl">Filter</SheetTitle>
-              <SheetDescription>{shown.length} perfumes match</SheetDescription>
+            <SheetContent side="left" className="overflow-y-auto rounded-r-2xl bg-background p-6">
+              <SheetTitle className="type-h2">Filter</SheetTitle>
+              <SheetDescription className="type-small">{shown.length} perfumes match</SheetDescription>
               <fieldset>
                 <legend className="eyebrow mb-3">Family</legend>
                 <div className="flex flex-wrap gap-2">
@@ -79,18 +79,18 @@ export function ShopView({ initialFamily }: { initialFamily?: Family }) {
               </button>
             ))}
           </div>
-          <select value={sort} onChange={(e) => setSort(e.target.value as keyof typeof sorts)} aria-label="Sort by" className="chip ml-auto bg-background">
+          <select value={sort} onChange={(e) => setSort(e.target.value as keyof typeof sorts)} aria-label="Sort by" className="chip ml-auto min-w-0 bg-background text-center max-sm:flex-1 max-sm:px-3">
             {Object.entries(sorts).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
-          <label className="flex min-h-11 w-full items-center gap-2 border px-4 sm:w-64">
+          <label className="field flex w-full items-center gap-2 sm:w-60">
             <Search className="size-4 shrink-0" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search names or notes" aria-label="Search names or notes" className="w-full bg-transparent text-base outline-none sm:text-sm" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search names or notes" aria-label="Search names or notes" className="w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground" />
           </label>
         </div>
       </div>
 
-      <div className="shell py-10">
-        <p className="mb-6 text-sm text-muted-foreground" aria-live="polite">{shown.length} perfumes</p>
+      <div className="shell pt-8 pb-16 md:pb-24">
+        <p className="type-small mb-6 text-muted-foreground" aria-live="polite">{shown.length} perfumes</p>
         {shown.length ? (
           <ul className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 xl:grid-cols-4">
             <AnimatePresence mode="popLayout" initial={false}>
@@ -103,8 +103,8 @@ export function ShopView({ initialFamily }: { initialFamily?: Family }) {
           </ul>
         ) : (
           <div className="py-24 text-center">
-            <p className="headline text-3xl">Nothing matches yet.</p>
-            <button type="button" className="btn btn-line mt-6" onClick={clear}>Clear filters</button>
+            <p className="type-h2">Nothing matches yet.</p>
+            <button type="button" className="btn btn-line mt-8" onClick={clear}>Clear filters</button>
           </div>
         )}
       </div>

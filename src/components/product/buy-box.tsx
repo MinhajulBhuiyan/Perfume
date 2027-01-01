@@ -15,7 +15,7 @@ export function BuyBox({ product, onAdd, sticky = false }: { product: Product; o
   return (
     <>
       <fieldset>
-        <legend className="mb-3 text-sm text-muted-foreground">Size</legend>
+        <legend className="type-label mb-3 text-muted-foreground">Size</legend>
         <div className="flex flex-wrap gap-2">
           {product.sizes.map((s) => (
             <button key={s.ml} type="button" aria-pressed={s.ml === ml} onClick={() => setMl(s.ml)} className="chip">
@@ -24,14 +24,14 @@ export function BuyBox({ product, onAdd, sticky = false }: { product: Product; o
           ))}
         </div>
       </fieldset>
-      <button type="button" onClick={buy} className="btn btn-solid mt-5 w-full">
+      <button type="button" onClick={buy} className="btn btn-solid mt-6 w-full">
         Add to cart · {money(price)}
       </button>
       {sticky && (
         <div data-sticky-buy className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t bg-background p-3 md:hidden">
           <div className="min-w-0 flex-1">
-            <p className="font-display truncate">{product.name}</p>
-            <p className="text-sm text-muted-foreground">{ml} ml</p>
+            <p className="type-h3">{product.name}</p>
+            <p className="type-small text-muted-foreground">{ml} ml</p>
           </div>
           <button type="button" onClick={buy} className="btn btn-solid">
             Add · {money(price)}

@@ -10,9 +10,9 @@ export function Gallery({ product }: { product: Product }) {
   const [view, setView] = useState<(typeof views)[number]>("Bottle");
   const picture = (v: (typeof views)[number], sizes: string, className: string, label: boolean) =>
     v === "Scent mood" ? (
-      <Photo src={familyImage(product.family)} alt={`${product.family} mood photograph`} sizes={sizes} className={className} />
+      <Photo src={familyImage(product.family)} alt={`${product.family} mood photograph`} sizes={sizes} className={`rounded-2xl ${className}`} imageClassName="photo-warm" />
     ) : (
-      <ProductPhoto product={product} label={label} sizes={sizes} className={`overflow-hidden ${className}`} imageClassName={v === "Detail" ? "scale-[1.8]" : ""} />
+      <ProductPhoto contain={v === "Bottle"} product={product} label={label} sizes={sizes} className={`overflow-hidden rounded-2xl ${className}`} imageClassName={v === "Detail" ? "scale-[1.8]" : ""} />
     );
   return (
     <div className="md:sticky md:top-22 md:self-start">
@@ -24,8 +24,8 @@ export function Gallery({ product }: { product: Product }) {
       </ViewTransition>
       <div className="mt-3 grid grid-cols-3 gap-3">
         {views.map((v) => (
-          <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v} className="cursor-pointer border border-transparent p-1 text-sm aria-pressed:border-foreground">
-            {picture(v, "200px", "mb-1 h-16 w-full", false)}
+          <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v} className="type-label cursor-pointer rounded-3xl max-lg:tracking-wide border border-transparent p-1.5 pb-2 transition-colors hover:border-border aria-pressed:border-foreground">
+            {picture(v, "200px", "mb-2 h-16 w-full", false)}
             {v}
           </button>
         ))}
