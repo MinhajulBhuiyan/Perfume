@@ -3,7 +3,7 @@ import { check, ListError } from "./list-store.ts";
 import { MAX_SENT, readPicture, sizeProblem, type PictureKind } from "./picture.ts";
 import { richValue } from "./rich.ts";
 import {
-  BUSINESS, categoryField, GIFTS, MAX_PICKS, NEW_IN, SALE, pageInfo, PAGES, parseBanner, parseHome, parsePage, parseSite, parseTop, readPicks, TABS, TOP_START,
+  BUSINESS, categoryField, GIFTS, MAX_PICKS, NEW_IN, SALE, pageInfo, PAGES, parseBanner, parseHome, parsePage, parsePopup, parseSite, parseTop, readPicks, TABS, TOP_START,
   type BannerRow, type Content, type Errors, type PageRow, type PageSlug, type TabPicks,
 } from "./site.ts";
 import { adminClient as db, photoBucket } from "./supabase.ts";
@@ -41,7 +41,7 @@ export async function storePicture(bytes: Uint8Array, kind: PictureKind): Promis
 
 type HomeContent = Content & { tabs?: TabPicks; category_pictures?: Record<string, string> };
 
-type Part = "business" | "home" | "top";
+type Part = "business" | "home" | "top" | "popup";
 async function readPart(part: Part) {
   const { data, error } = await db().from("site").select("content").eq("part", part).maybeSingle();
   checked(error);
@@ -79,6 +79,20 @@ export async function saveTop(input: Record<string, unknown>): Promise<Errors | 
   if (Object.keys(errors).length) return errors;
   // Both switches are always kept: an empty row would bring the texts of the start back.
   await writePart("top", { offer_on: "", trust_on: "", ...content });
+}
+
+/** The popup, also while it is off. Empty while nothing was ever saved. */
+export async function getPopup(): Promise<Content> {
+  const { data, error } = await db().rpc("shop_site");
+  checked(error);
+  if (!data.popup) throw new NotReady(); // 0017 did not run
+  return readPart("popup");
+}
+
+export async function savePopup(input: Record<string, unknown>): Promise<Errors | undefined> {
+  const { content, errors } = parsePopup(input, ours);
+  if (Object.keys(errors).length) return errors;
+  await writePart("popup", content);
 }
 
 export type Picked = { id: string; name: string; note: string; image: string };

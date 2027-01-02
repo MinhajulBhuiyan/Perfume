@@ -4,6 +4,7 @@ import { brand } from "@/config/brand";
 import { Providers } from "@/components/layout/providers";
 import { MenuBar, OfferBar, TrustStrip } from "@/components/layout/bars";
 import { Header } from "@/components/layout/header";
+import { Popup } from "@/components/layout/popup";
 import { Footer } from "@/components/layout/footer";
 import { CompareBar } from "@/components/compare/compare-bar";
 import { CartDrawer } from "@/components/layout/cart-drawer";
@@ -45,7 +46,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const extras = { gifts: more?.gifts ?? false, onSale: more?.onSale ?? false };
   const brands = list?.length ?? 0;
   const selling = checkout?.open ?? false;
-  const limits = checkout?.open && checkout.max_ml && checkout.max_bottles ? { ml: checkout.max_ml, bottles: checkout.max_bottles } : undefined;
+  const limits = checkout?.max_ml && checkout.max_bottles ? { ml: checkout.max_ml, bottles: checkout.max_bottles } : undefined;
 
   return (
     <html lang="en-GB" className={`${cormorant.variable} ${inter.variable}`}>
@@ -62,6 +63,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <Footer selling={selling} site={site} />
           <CompareBar />
           <CartDrawer />
+          {site.popup && <Popup popup={site.popup} />}
         </Providers>
       </body>
     </html>

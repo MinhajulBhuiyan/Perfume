@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { NoResults } from "@/lib/catalog";
+import { named, type ListPage } from "./filters";
 
-type Props = { q: string; help: NoResults; filtered: boolean; onSearch: (q: string) => void; onClear: () => void; onUnfilter: () => void };
+type Props = { list: ListPage; q: string; help: NoResults; filtered: boolean; onSearch: (q: string) => void; onClear: () => void; onUnfilter: () => void };
 
 /** What to try when nothing matches. */
-export function Nothing({ q, help, filtered, onSearch, onClear, onUnfilter }: Props) {
+export function Nothing({ list, q, help, filtered, onSearch, onClear, onUnfilter }: Props) {
   return (
     <div className="mx-auto max-w-xl py-20 text-center" role="status">
       <p className="type-h2">{q ? <>Nothing found for “{q}”.</> : "Nothing matches yet."}</p>
@@ -20,7 +21,7 @@ export function Nothing({ q, help, filtered, onSearch, onClear, onUnfilter }: Pr
           </div>
         </div>
       )}
-      {q && filtered && help.unfiltered > 0 && <p className="mt-6 text-muted-foreground">Without your filters there {help.unfiltered === 1 ? "is 1 perfume" : `are ${help.unfiltered} perfumes`} for “{q}”.</p>}
+      {q && filtered && help.unfiltered > 0 && <p className="mt-6 text-muted-foreground">Without your filters there {help.unfiltered === 1 ? "is" : "are"} {help.unfiltered} {named(help.unfiltered, list)} for “{q}”.</p>}
       {q && !help.close.length && !help.unfiltered && <p className="mt-6 text-muted-foreground">Check the spelling, or try one word: a brand, a note such as rose, or a family such as woody.</p>}
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         {q && filtered && help.unfiltered > 0 && <button type="button" className="btn btn-solid" onClick={onUnfilter}>Remove the filters</button>}

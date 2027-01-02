@@ -5,7 +5,7 @@ import { readPaying } from "./paying-store";
 
 export type CartLine = { slug: string; ml: number; units?: number; qty: number; name?: string };
 
-/** What fits in one parcel. Said only while checkout is open, like NOT_YET. */
+/** What fits in one parcel. */
 export type Limits = { ml: number; bottles: number };
 
 type Cart = {
@@ -26,6 +26,8 @@ type Cart = {
 /** Said of a size that has no stock number yet. */
 export const NOT_YET = "Cannot be ordered online yet";
 
+/** The short words for a size that can never be sent, in a list. */
+export const TOO_LARGE = "Too large to send";
 /** Why a size can never be sent, if so. */
 export const tooLarge = (size: { ml: number; units?: number }, limits?: Limits) =>
   !limits ? "" : size.ml > limits.ml ? `Too large to send: at most ${limits.ml} ml` : (size.units ?? 1) > limits.bottles ? `Too many to send: at most ${limits.bottles} bottles` : "";
@@ -48,7 +50,7 @@ export function lineNow({ known, selling, limits }: Pick<Cart, "known" | "sellin
   const product = known[line.slug];
   if (!product) return;
   const size = sizeOf(product, line);
-  const off = !size ? "This size is not for sale any more" : size.discontinued ? "Discontinued" : (selling && (tooLarge(size, limits) || (size.stock === null ? NOT_YET : ""))) || "";
+  const off = !size ? "This size is not for sale any more" : size.discontinued ? "Discontinued" : tooLarge(size, limits) || (selling && size.stock === null ? NOT_YET : "");
   return { product, size, off };
 }
 

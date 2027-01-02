@@ -45,8 +45,11 @@ export const noFilters = {
   brand: "", category: "", families: [], types: [], notes: [], collections: [], countries: [], regions: [], concentrations: [], seasons: [], occasions: [], ml: [], max: null, inStock: false, sale: false,
 } satisfies Partial<Filters>;
 
-/** A page with a list. own: what it always narrows the list by. That is neither in the address nor a filter that can be taken off. */
-export type ListPage = { path: string; title: string; own?: Partial<Filters> };
+/** What the things in a list are called. */
+export const named = (n: number, { words: [one, many] = ["perfume", "perfumes"] }: ListPage) => (n === 1 ? one : many);
+
+/** A page with a list. words: what its things are called. own: what it always narrows the list by. That is neither in the address nor a filter that can be taken off. */
+export type ListPage = { path: string; title: string; own?: Partial<Filters>; words?: [one: string, many: string] };
 export const SHOP: ListPage = { path: "/shop", title: "All perfumes" };
 
 /** How many filters are on. The search text is not one. */

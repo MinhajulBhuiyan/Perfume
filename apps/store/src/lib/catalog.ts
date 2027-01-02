@@ -113,7 +113,7 @@ let last = readSite({});
 /** The owner's own texts and pictures, the published pages and the banners. When they cannot be read: as they were before, and at first as in the code. */
 export const getSite = cache(async (): Promise<Site & { name: string; tagline: string }> => {
   await connection();
-  last = (await extra("every page, the owner's own texts, pictures, page links and banners", shopSite())) ?? { ...last, banners: [] };
+  last = (await extra("every page, the owner's own texts, pictures, page links and banners", shopSite())) ?? { ...last, banners: [], popup: undefined };
   return { ...last, name: last.business.name || brand.name, tagline: last.business.tagline || brand.tagline };
 });
 

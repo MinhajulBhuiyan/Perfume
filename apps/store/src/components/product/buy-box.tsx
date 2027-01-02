@@ -34,9 +34,9 @@ function Sizes({ product }: Props) {
   const [picked, setPicked] = useState<string>();
   const [wanted, setWanted] = useState(1);
   const add = useCart((s) => s.add);
-  // While checkout is open, a size without a stock number, or one that is too large to send, cannot be ordered.
+  // A size that is too large to send cannot be ordered, and while checkout is open also not one without a stock number.
   const { selling, limits } = useCatalog();
-  const notYet = (s: Size) => (selling && (tooLarge(s, limits) || (s.stock === null ? NOT_YET : ""))) || "";
+  const notYet = (s: Size) => tooLarge(s, limits) || (selling && s.stock === null ? NOT_YET : "");
   // The middle size to start with, or the first one that is in stock, or that can be ordered.
   const order: (Size | undefined)[] = [product.sizes[1], ...product.sizes];
   const usual = order.find((s) => s && canBuy(s) && inStock(s) && !notYet(s)) ?? order.find((s) => s && canBuy(s) && inStock(s)) ?? order.find((s) => s && canBuy(s)) ?? product.sizes[0];

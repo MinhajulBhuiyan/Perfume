@@ -3,20 +3,21 @@
 
 -- Part 1: the offer bar and the trust strip, in one row of public.site with part 'top'.
 alter table public.site drop constraint if exists site_part_check;
-alter table public.site add constraint site_part_check check (part in ('business', 'home', 'top'));
+alter table public.site add constraint site_part_check check (part in ('business', 'home', 'top', 'popup'));
 
 -- Part 2: the slider, the tabs, the adverts and the round pictures of the home page. Their texts and pictures are in the row 'home'.
 alter table public.banners add column if not exists label text not null default ''; -- small words above the heading
 
 /*
-  As in 0014, with 'top' and with every banner that is on today, for the slider. 'banner' stays for the code from before.
-  The rules of 0014 decide which banners the public can read.
+  As in 0014, with 'top' and 'popup', and with every banner that is on today, for the slider. 'banner' stays for the code from before.
+  The rules of 0014 decide which banners the public can read, and a rule in part 4 decides it for the popup.
 */
 create or replace function public.shop_site() returns jsonb language sql stable security invoker set search_path = '' as $$
   select jsonb_build_object(
     'business', coalesce((select s.content from public.site s where s.part = 'business'), '{}'),
     'home', coalesce((select s.content from public.site s where s.part = 'home'), '{}'),
     'top', coalesce((select s.content from public.site s where s.part = 'top'), '{}'),
+    'popup', coalesce((select s.content from public.site s where s.part = 'popup'), '{}'),
     'collection', (select c.name from public.collections c join public.site s on s.part = 'home' and s.content ->> 'featured_collection' = c.id::text),
     'pages', coalesce((select jsonb_agg(jsonb_build_object('slug', p.slug, 'title', p.title)) from public.pages p), '[]'),
     'banner', (select to_jsonb(b) - array['active', 'starts_on', 'ends_on', 'position'] from public.banners b order by b.position, b.id limit 1),
@@ -257,3 +258,20 @@ begin
     where pc.product_id = p.id)
   where p.id in (select i.product_id from public.change_items i where i.change_id = the_change and i.field = 'gender' and (not back or i.undone));
 end $$;
+
+-- Part 4: the popup, in the row 'popup' of public.site. As with a banner, the public can read it only while it is on and on its days, in UK time.
+-- The days are kept as text, such as 2027-01-02, so they are compared as text: a wrong one can never stop the rest of the site.
+alter policy "read all" on public.site using (part <> 'popup' or (content ->> 'popup_on' = 'yes'
+  and coalesce(content ->> 'starts_on', '') <= to_char(now() at time zone 'Europe/London', 'YYYY-MM-DD')
+  and coalesce(content ->> 'ends_on', '9999') >= to_char(now() at time zone 'Europe/London', 'YYYY-MM-DD')));
+
+/* As in 0016, and what fits in one parcel also while checkout is closed: the lists say "Too large to send" then too. */
+create or replace function public.shop_checkout() returns jsonb language sql stable security definer set search_path = '' as $$
+  select case when s.checkout_open and m.methods is not null
+    then jsonb_build_object('open', true, 'methods', m.methods, 'hold_minutes', s.hold_minutes, 'vat_rate', case when s.vat_on then s.vat_rate end,
+      'max_ml', s.max_ml, 'max_bottles', s.max_bottles)
+    else jsonb_build_object('open', false, 'max_ml', s.max_ml, 'max_bottles', s.max_bottles) end || jsonb_build_object('accounts', s.accounts_open, 'google', s.google_open)
+  from public.shop_settings s, (
+    select jsonb_agg(jsonb_build_object('id', d.id, 'name', d.name, 'note', d.note, 'price', d.price, 'free_over', d.free_over) order by d.position, d.id) as methods
+    from public.delivery_methods d where d.active) m
+$$;

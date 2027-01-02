@@ -122,6 +122,35 @@ export const TOP: SiteSection[] = [
 /** What the form begins with while nothing was ever saved. Both are off. */
 export const TOP_START: Content = { trust_1: "UK delivery", trust_2: "Secure payment by Stripe", trust_3: "14-day returns" };
 
+export const POPUP: SiteSection[] = [
+  {
+    title: "When",
+    fields: [
+      { key: "popup_on", label: "On", kind: "check", hint: "customers can see it on its days" },
+      { key: "starts_on", label: "First day", kind: "day", hint: "empty: at once" },
+      { key: "ends_on", label: "Last day", kind: "day", hint: "empty: until you turn it off. Days are in UK time, and the last day is included" },
+    ],
+  },
+  {
+    title: "Words",
+    about: "Each visitor sees it once. With another headline or picture it counts as a new popup, and everybody sees that once.",
+    fields: [
+      { key: "title", label: "Headline", kind: "text", max: 60 },
+      { key: "text", label: "Short text", kind: "area", max: 200 },
+      { key: "button", label: "Words on the button", kind: "text", max: 24, hint: "such as Shop now. Empty: no button" },
+      { key: "link", label: "Where the button goes", kind: "link", hint: LINK },
+    ],
+  },
+  {
+    title: "Picture",
+    about: "Without a picture the popup shows only the words.",
+    fields: [
+      { key: "picture", label: "Picture", kind: "picture", picture: "popup", hint: "at least 600 pixels wide. On a computer it is cut to about 3 by 4, on a phone to 16 by 9: keep what matters in the middle" },
+      { key: "picture_alt", label: "What the picture shows", kind: "text", max: 150, hint: "for people who cannot see it. Include the words that are in the picture" },
+    ],
+  },
+];
+
 export const BANNER: SiteSection[] = [
   {
     title: "Text",
@@ -244,6 +273,20 @@ export function parseTop(input: Record<string, unknown>, ours: Ours) {
   return { content: c, errors };
 }
 
+/** Button and days, as a banner and the popup have them. */
+function checkCommon(c: Content, errors: Errors) {
+  if (c.button && !c.link) errors.link ??= "Enter where the button goes to, or leave its words empty.";
+  if (c.link && !c.button) errors.button ??= "Enter the words on the button, such as Shop now.";
+  if (c.starts_on && c.ends_on && c.ends_on < c.starts_on) errors.ends_on = "The last day cannot be before the first day.";
+}
+
+export function parsePopup(input: Record<string, unknown>, ours: Ours) {
+  const { content: c, errors } = parseSite(fieldsOf(POPUP), input, ours);
+  checkCommon(c, errors);
+  if (c.popup_on && !c.title) errors.title ??= "Enter the headline, or turn the popup off.";
+  return { content: c, errors };
+}
+
 export function parseHome(input: Record<string, unknown>, ours: Ours) {
   const { content: c, errors } = parseSite(fieldsOf(HOME), input, ours);
   for (const n of [1, 2]) if (c[`advert${n}_picture`] && !c[`advert${n}_alt`]) errors[`advert${n}_alt`] ??= "Say in a few words what the picture shows.";
@@ -252,9 +295,7 @@ export function parseHome(input: Record<string, unknown>, ours: Ours) {
 
 export function parseBanner(input: Record<string, unknown>, ours: Ours) {
   const { content: c, errors } = parseSite(fieldsOf(BANNER), input, ours);
-  if (c.button && !c.link) errors.link ??= "Enter where the button goes to, or leave its words empty.";
-  if (c.link && !c.button) errors.button ??= "Enter the words on the button, such as Shop now.";
-  if (c.starts_on && c.ends_on && c.ends_on < c.starts_on) errors.ends_on = "The last day cannot be before the first day.";
+  checkCommon(c, errors);
   if (c.image_tall && !c.image_wide) errors.image_wide ??= "Add the wide picture too.";
   if (Object.keys(errors).length) return { errors };
   const text = (key: string) => c[key] ?? "";
@@ -276,6 +317,7 @@ export const bannerState = (b: Pick<BannerRow, "active" | "starts_on" | "ends_on
 // What the shop reads ---------------------------------------------------------------------------------
 
 export type Banner = { label: string; title: string; text: string; link: string; button: string; image_wide: string; image_tall: string; image_alt: string };
+export type Popup = { title: string; text: string; button: string; link: string; picture: string; alt: string };
 export type PageLink = { slug: PageSlug; title: string };
 export type Site = {
   business: Content;
@@ -287,6 +329,7 @@ export type Site = {
   offer?: { text: string; button: string; link: string }; // while the offer bar is on
   trust: string[]; // the texts of the trust strip while it is on
   banners: Banner[]; // what is on today, in the owner's order
+  popup?: Popup; // while it is on and on its days
 };
 
 const object = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -305,6 +348,8 @@ export function readSite(data: unknown): Site {
     return { label: text(b.label), title: text(b.title), text: text(b.text), link: button && ownLink(b.link), button, image_wide: safePicture(b.image_wide), image_tall: safePicture(b.image_tall), image_alt: text(b.image_alt) };
   });
   const top = good(fieldsOf(TOP), d.top);
+  const pop = good(fieldsOf(POPUP), d.popup);
+  const popButton = (pop.link && pop.button) || "";
   const offerButton = (top.offer_link && top.offer_button) || "";
   return {
     offer: top.offer_on && top.offer_text ? { text: top.offer_text, button: offerButton, link: offerButton && top.offer_link } : undefined,
@@ -319,6 +364,7 @@ export function readSite(data: unknown): Site {
       return title ? [{ slug, title }] : [];
     }),
     banners,
+    popup: pop.popup_on && pop.title ? { title: pop.title, text: pop.text ?? "", button: popButton, link: popButton && pop.link, picture: pop.picture ?? "", alt: pop.picture_alt ?? "" } : undefined,
   };
 }
 

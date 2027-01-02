@@ -10,7 +10,7 @@ import { ProductCard } from "@/components/product/product-card";
 import { categoryLabel, GENDER, type Product } from "@/data/products";
 import type { NoResults } from "@/lib/catalog";
 import { inOrder } from "@/lib/menu";
-import { countFilters, noFilters, several, shopHref, sorts, type Filters, type ListPage, type Several } from "./filters";
+import { countFilters, named, noFilters, several, shopHref, sorts, type Filters, type ListPage, type Several } from "./filters";
 import { Nothing } from "./no-results";
 import { Pages } from "./pages";
 
@@ -143,7 +143,7 @@ export function ShopView({ list, head, foot, products: shown, total, facets: rea
             <SheetContent side="left" className="gap-0 bg-background">
               <div className="flex-1 overflow-y-auto p-6">
                 <SheetTitle className="type-h2">Filter</SheetTitle>
-                <SheetDescription className="type-small mb-4">{total} {total === 1 ? "perfume matches" : "perfumes match"}</SheetDescription>
+                <SheetDescription className="type-small mb-4">{total} {named(total, list)} {total === 1 ? "matches" : "match"}</SheetDescription>
                 {brands.length > 0 && (
                   <fieldset className="min-w-0">
                     <legend className="eyebrow mb-3">Brand</legend>
@@ -205,7 +205,7 @@ export function ShopView({ list, head, foot, products: shown, total, facets: rea
 
       <div className={`shell pt-5 pb-10 md:pb-14 ${busy ? "opacity-60" : ""}`}>
         <div className="mb-6 flex flex-wrap items-center gap-2">
-          <p className="type-small mr-2 text-muted-foreground" aria-live="polite">{total} {total === 1 ? "perfume" : "perfumes"}</p>
+          <p className="type-small mr-2 text-muted-foreground" aria-live="polite">{total} {named(total, list)}</p>
           {chosen.map(([label, change]) => (
             <button key={`${Object.keys(change)[0]}-${label}`} type="button" aria-label={`Remove ${label}`} className="type-small flex cursor-pointer items-center gap-1.5 bg-soft px-3 py-1" onClick={() => go(change)}>
               {label} <X className="size-3.5" />
@@ -218,6 +218,7 @@ export function ShopView({ list, head, foot, products: shown, total, facets: rea
           </ul>
         ) : (
           <Nothing
+            list={list}
             q={current.q}
             help={help ?? { close: [], unfiltered: 0 }}
             filtered={countFilters(current, list) > 0}

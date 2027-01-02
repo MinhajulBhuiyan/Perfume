@@ -9,6 +9,7 @@ export const PICTURES = {
   banner_wide: { side: 2400, width: 1200, shape: "wide" },
   banner_tall: { side: 1600, width: 700, shape: "" },
   advert: { side: 1800, width: 1000, shape: "wide" },
+  popup: { side: 1600, width: 600, shape: "" },
   category: { side: 1000, width: 500, shape: "" },
 } as const;
 export type PictureKind = keyof typeof PICTURES;

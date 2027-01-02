@@ -7,7 +7,7 @@ import { main } from "@/lib/parts";
 import { HIDDEN, pageMeta } from "@/lib/seo";
 
 /** What has the product type Gift Set, as the owner calls it. */
-const gifting = (types: string[]): ListPage => ({ path: "/gifting", title: "Gifting", own: { types } });
+const gifting = (types: string[]): ListPage => ({ path: "/gifting", title: "Gifting", own: { types }, words: ["gift set", "gift sets"] });
 
 export async function generateMetadata({ searchParams }: PageProps<"/gifting">): Promise<Metadata> {
   // If the database cannot be reached, the page itself says so.
