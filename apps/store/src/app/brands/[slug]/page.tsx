@@ -24,13 +24,13 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/bra
   const name = /perfume|parfum|fragrance/i.test(brand.name) ? brand.name : `${brand.name} perfumes`;
   const image = [brand.cover_image, brand.logo].find(isRemote);
   return {
-    ...pageMeta({
+    ...(await pageMeta({
       title: (brand.seo_title || name) + more,
       whole: !!brand.seo_title,
       description: `${page > 1 ? `Page ${page}. ` : ""}${await brandDescription(brand).catch(() => `Perfumes by ${brand.name}.`)}`,
       path: `/brands/${brand.slug}${page > 1 ? `?page=${page}` : ""}`,
       picture: image ? { url: image, alt: brand.name } : undefined,
-    }),
+    })),
     ...(page > lastPage(brand.total) ? { robots: HIDDEN } : {}),
   };
 }

@@ -23,14 +23,14 @@ export async function generateMetadata({ params }: PageProps<"/product/[slug]">)
   const { product, details } = found;
   const picture = [details.social_image, product.image].find(isRemote);
   return {
-    ...pageMeta({
+    ...(await pageMeta({
       title: details.seo_title || product.name,
       whole: !!details.seo_title,
-      description: productDescription(product, details),
+      description: await productDescription(product, details),
       path: `/product/${product.slug}`,
       canonical: details.canonical_url,
       picture: picture ? { url: picture, alt: photoText(product) } : undefined,
-    }),
+    })),
     keywords: details.keywords || undefined,
   };
 }

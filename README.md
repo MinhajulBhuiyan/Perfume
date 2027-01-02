@@ -35,6 +35,7 @@ On Vercel, add the same values to each project's environment variables.
 - `/shop` search (name, brand, country, region, family, notes, description), filters, sorting. A filter without products is hidden
 - `/brands` all brands, `/brands/<name>` one brand
 - `/product/<name>` product page and cart, similar fragrances, recently viewed (kept in the visitor's browser only)
+- `/about`, `/contact` and the other information pages, when they are published
 - `/checkout` details, UK address, delivery and order summary, without an account. Not found while checkout is off
 - `/order/<secret key>` what was ordered and its status. The key is the only way in: never in search engines
 
@@ -81,11 +82,21 @@ If no emails arrive: a new password for the Google account ends the app password
 ## Comparison
 Customers choose up to 4 perfumes with "Compare" and see them side by side on `/compare`. The choice stays in their own browser (`apps/store/src/lib/compare.ts`), also with an account. Prices and details are read again each time. A row that is empty for every chosen perfume is not shown, so fill in the details in the operator panel. The country of origin is the perfume's own, never that of its brand. The ORVEL section has no such button.
 
+## The owner's own texts and pictures
+In the operator panel: Website settings, Home page, Banners and Information pages. What they can hold, how it is checked and what the shop shows while it is empty: `packages/shared/src/site.ts`. They need `supabase/migrations/0014_website.sql`. Without it the panel says so, and the shop looks as it did before.
+
+- **Website settings**: name, slogan, contact details and social media. What is empty is not shown. The name in the emails of accounts is not changed by this: it is in Supabase
+- **Home page**: an empty field keeps the original. The featured row is not there until products or a collection are chosen; a product that is hidden is left out of it. The ORVEL section is not editable
+- **Banners**: off until they are turned on. One at a time, under the main picture: the first in the order that is on and in its days. Both days are included, in UK time
+- **Information pages**: `/about`, `/contact`, `/delivery`, `/returns`, `/faq`, `/privacy` and `/terms`. All start as a draft with [blanks]. The database refuses to publish a page with a blank, and the public key cannot read a draft. Only published pages are in the footer and in `/sitemap.xml`
+- **Texts are never code**: links must start with `/`, `https://`, `http://` or `mailto:`, and the shop checks everything again when it reads it
+- **Pictures** of the whole panel are made smaller in the browser and sent to the panel, which reads the file itself before it keeps it: a real JPG, PNG or WebP, at most 4 MB, and large enough for its place (`packages/shared/src/picture.ts`). A replaced picture stays in the storage
+
 ## Google
 - **Switch**: in the operator panel, under Checkout and delivery. Off by default: every page then asks search engines not to show it. Accounts, checkout, orders, the comparison and the operator panel are never shown, whatever the switch says
 - **Title and description**: in the form of a product and of a brand. When they are empty, they are made from the real data: `apps/store/src/lib/seo.ts`
 - The address for search engines and shared links is in `apps/store/src/config/brand.ts`
-- `/sitemap.xml` has every active product, brand and category. A search or a filter is not for search engines: it shows the same perfumes once more
+- `/sitemap.xml` has every active product, brand and category, and the published information pages. A search or a filter is not for search engines: it shows the same perfumes once more
 - What search engines read about a product says if it is in stock only when it has a stock number
 - The brand fields and the switch need `supabase/migrations/0013_google.sql`. Without it they are not shown, and the shop stays off Google
 
@@ -98,8 +109,8 @@ Customers choose up to 4 perfumes with "Compare" and see them side by side on `/
 - Active / inactive: an inactive brand hides its page and its products at once, also online. An inactive region, country or city hides only its name and filter
 - "For Him" and "For Her" in the database are shown as "Men" and "Women": `packages/shared/src/products.ts`
 - Formatted texts (bold, lists, links, pictures): only safe parts are kept, see `packages/shared/src/rich.ts`. A plain copy is saved too
-- Brand name, WhatsApp number (the button is hidden while it is empty): `apps/store/src/config/brand.ts`
+- Shop name, slogan, WhatsApp number (the button is hidden while it is empty), home page and information pages: in the operator panel. The original texts: `packages/shared/src/site.ts`
 - Colours, type scale and buttons: `apps/store/src/app/globals.css`; fonts: `apps/store/src/app/layout.tsx`. The ORVEL section keeps its own in `apps/store/src/components/orvel`
-- Home page photo: `apps/store/public/images`, with its source in `apps/store/IMAGE_CREDITS.md`
+- Original home page photo: `apps/store/public/images`, with its source in `apps/store/IMAGE_CREDITS.md`
 
-Not included: card payment, emails about orders, coupons, wishlist, reviews, loyalty points, About and Contact.
+Not included: card payment, emails about orders, coupons, wishlist, reviews, loyalty points and a contact form.

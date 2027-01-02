@@ -8,7 +8,7 @@ import { productsNow } from "@/lib/actions";
 import { useCart } from "@/lib/cart";
 import { keepCompare, useCompare } from "@/lib/compare";
 
-type Props = { children: React.ReactNode; brands: number; categories: string[]; total: number; selling: boolean; accounts: boolean };
+type Props = { children: React.ReactNode; name: string; brands: number; categories: string[]; total: number; selling: boolean; accounts: boolean };
 
 export function Providers({ children, ...catalog }: Props) {
   const { selling } = catalog;

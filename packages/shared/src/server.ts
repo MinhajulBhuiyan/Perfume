@@ -9,8 +9,8 @@ export * from "./account-store.ts";
 
 // For the operator panel, with the secret key.
 export type { Catalog, Found, Lists, Query } from "./catalog.ts";
-export { createPhotoUpload } from "./supabase.ts";
 export { findStock, getProductForm, getProductOptions, lowSizes, saveProductForm, setStock } from "./product-store.ts";
 export { findItems, getChoices, getItem, ListError, mergeNotes, notesToMerge, removeItem, saveItem } from "./list-store.ts";
 export { findCustomers, findOrders, getCheckoutState, getDashboard, getOrder, removeMethod, saveCheckout, saveMethod, saveOrderNotes, setOrderStatus } from "./order-store.ts";
+export { findPicks, getBanner, getBanners, getBusiness, getHome, getPage, getPages, NotReady, removeBanner, saveBanner, saveBusiness, saveHome, savePage, storePicture, switchBanner, type HomeForm, type Picked } from "./site-store.ts";
 export const adminCatalog: Catalog = supabaseCatalog();

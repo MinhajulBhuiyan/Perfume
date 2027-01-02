@@ -10,6 +10,8 @@
     "./product-fields": "./src/product-fields.ts",
     "./lists": "./src/lists.ts",
     "./rich": "./src/rich.ts",
+    "./site": "./src/site.ts",
+    "./picture": "./src/picture.ts",
     "./validate": "./src/validate.ts",
     "./server": "./src/server.ts"
   },

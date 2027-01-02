@@ -4,6 +4,7 @@
 import type { Checkout, OrderInput, Placed, SeenOrder } from "./orders.ts";
 import type { Product } from "./products.ts";
 import type { RichDoc } from "./rich.ts";
+import { readSite, type PageRow, type PageSlug, type Site } from "./site.ts";
 import { loginOver } from "./account-store.ts";
 import { failed, fromRow, readRows, shopClient as db, userClient, type Row } from "./supabase.ts";
 
@@ -101,6 +102,7 @@ export async function shopCompare(slugs: string[]): Promise<Compared[]> {
 
 /** One product in the short list of everything that is for sale. */
 export type Entry = {
+  id: string;
   slug: string;
   brand: string;
   categories: string[];
@@ -118,7 +120,7 @@ export async function shopIndex(): Promise<Entry[]> {
   const STEP = 1000; // Supabase gives no more rows at once
   const all: Entry[] = [];
   for (let from = 0; ; from += STEP) {
-    const { data, error } = await db().from("shop_products").select("slug, brand, categories, family, families, from_price, featured, best_seller, recommended, canonical_url").eq("listed", true)
+    const { data, error } = await db().from("shop_products").select("id, slug, brand, categories, family, families, from_price, featured, best_seller, recommended, canonical_url").eq("listed", true)
       .order("added_order", { ascending: false }).order("id").range(from, from + STEP - 1);
     if (error) throw failed(error);
     all.push(...(data as Entry[]));
@@ -233,6 +235,22 @@ export async function shopPlace(list: "regions" | "countries", name: string): Pr
   const { data, error } = await db().from(list).select("name, image, description, cultural_description").eq("name", name).maybeSingle();
   if (error) throw failed(error);
   return data ? { name: data.name, image: data.image, description: data.description, culture: data.cultural_description } : undefined;
+}
+
+/** The owner's own texts and pictures, the published pages and the banner of today. */
+export async function shopSite(): Promise<Site> {
+  const { data, error } = await db().rpc("shop_site");
+  if (error?.code === "PGRST202") return readSite({}); // 0014 did not run: the shop as it is in the code
+  if (error) throw failed(error);
+  return readSite(data);
+}
+
+/** One information page. Undefined while it is a draft: the database does not give it. */
+export async function shopPage(slug: PageSlug): Promise<Pick<PageRow, "title" | "body" | "rich" | "meta_description"> | undefined> {
+  const { data, error } = await db().from("pages").select("title, body, rich, meta_description").eq("slug", slug).eq("published", true).maybeSingle();
+  if (error?.code === "PGRST205" || error?.code === "42P01") return;
+  if (error) throw failed(error);
+  return data ?? undefined;
 }
 
 /** Is checkout open, and how can an order be delivered? */

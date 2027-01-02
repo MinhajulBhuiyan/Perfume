@@ -19,7 +19,8 @@ export function safeLink(v: unknown): string {
   const url = new URL(v.trim());
   return ["https:", "http:", "mailto:"].includes(url.protocol) ? url.href : "";
 }
-const safePicture = (v: unknown) => (typeof v === "string" && v.length <= 500 && /^https:\/\/[^\s"'<>]+$/.test(v) && URL.canParse(v) ? v : "");
+/** The address when it can be one of a picture, or nothing. */
+export const safePicture = (v: unknown) => (typeof v === "string" && v.length <= 500 && /^https:\/\/[^\s"'<>]+$/.test(v) && URL.canParse(v) ? v : "");
 
 type Loose = { type?: unknown; text?: unknown; marks?: unknown; attrs?: Record<string, unknown> | null; content?: unknown };
 const list = (v: unknown): Loose[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []);

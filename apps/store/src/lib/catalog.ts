@@ -3,7 +3,9 @@ import { cache } from "react";
 import { connection } from "next/server";
 import * as shop from "@perfume/shared/server";
 import type { Choice, Entry, ShopFilters, ShopQuery } from "@perfume/shared/server";
+import { readSite, type Featured, type PageSlug, type Site } from "@perfume/shared/site";
 import type { Product } from "@/data/products";
+import { brand } from "@/config/brand";
 import { remember } from "./memory";
 import { extra } from "./parts";
 
@@ -18,6 +20,8 @@ const shopPlace = remember("place", shop.shopPlace);
 const shopClose = remember("close", shop.shopClose);
 const shopSuggest = remember("suggest", shop.shopSuggest);
 const shopCheckout = remember("checkout", shop.shopCheckout);
+const shopSite = remember("site", shop.shopSite);
+const shopPage = remember("page", shop.shopPage);
 
 export async function findProducts(query: ShopQuery) {
   await connection();
@@ -74,6 +78,36 @@ export async function getRelated(slug: string, brand: string) {
   const own = brand ? index.filter((e) => e.brand === brand) : [];
   const order = [own.filter((e) => e.recommended), index.filter((e) => e.recommended), own, index].flatMap((list) => list.slice(0, 8));
   return (await read([[...new Set(order)].slice(0, 8)]))[0];
+}
+
+let last = readSite({});
+/** The owner's own texts and pictures, the published pages and the banner. When they cannot be read: as they were before, and at first as in the code. */
+export const getSite = cache(async (): Promise<Site & { name: string; tagline: string }> => {
+  await connection();
+  last = (await extra("every page, the owner's own texts, pictures, page links and banner", shopSite())) ?? { ...last, banner: undefined };
+  return { ...last, name: last.business.name || brand.name, tagline: last.business.tagline || brand.tagline };
+});
+
+/** The published information pages. Throws when they cannot be read. */
+export async function getPageLinks() {
+  await connection();
+  return (await shopSite()).pages;
+}
+
+/** One information page. Undefined while it is a draft. */
+export const getPage = cache(async (slug: PageSlug) => {
+  await connection();
+  return shopPage(slug);
+});
+
+/** The featured row of the home page: the owner's choice in that order, or the newest of a collection. Only what is for sale. */
+export async function getFeatured({ products, collection }: Featured): Promise<Product[]> {
+  await connection();
+  if (products.length) {
+    const index = await shopIndex();
+    return (await read([products.flatMap((id) => index.find((e) => e.id === id) ?? [])]))[0];
+  }
+  return collection ? (await shopFind({ collections: [collection], perPage: 8 })).products : [];
 }
 
 /** Is checkout open? The database checks it again when an order is placed. */

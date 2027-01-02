@@ -2,7 +2,8 @@
 // Every action here checks the session itself: they can be called without using the pages.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { adminCatalog, createPhotoUpload, ListError, saveProductForm, setStock } from "@perfume/shared/server";
+import { adminCatalog, ListError, saveProductForm, setStock, storePicture } from "@perfume/shared/server";
+import { isPictureKind, MAX_SENT } from "@perfume/shared/picture";
 import { parseStock, type Errors, type ProductChanges } from "@perfume/shared/product-fields";
 import { endSession, loginReady, passwordMatches, requireSession, startSession } from "./session";
 
@@ -90,15 +91,15 @@ export async function deleteProduct(id: string) {
   if (problem) redirect(`/?error=${encodeURIComponent(problem)}`);
 }
 
-const photoTypes = { "image/webp": "webp", "image/jpeg": "jpg", "image/png": "png" } as const;
-
-/** Where the browser may upload one photo. The file goes straight to storage, not through this server. */
-export async function startPhotoUpload(type: string) {
+/** Keeps one uploaded picture. The browser already made it smaller; what it really is, is checked again here. */
+export async function savePicture(form: FormData): Promise<{ link: string } | { error: string }> {
   await requireSession();
-  const extension = photoTypes[type as keyof typeof photoTypes];
-  if (!extension) return { error: "Choose a JPG, PNG or WebP photo." };
+  const file = form.get("file");
+  const kind = form.get("kind");
+  if (!(file instanceof Blob) || !isPictureKind(kind)) return { error: "Choose a JPG, PNG or WebP photo." };
+  if (file.size > MAX_SENT) return { error: "This picture is too large." };
   try {
-    return await createPhotoUpload(extension);
+    return await storePicture(new Uint8Array(await file.arrayBuffer()), kind);
   } catch (error) {
     console.error("Photo upload failed:", error instanceof Error ? error.message : "");
     return { error: "The photo could not be uploaded. Try again." };

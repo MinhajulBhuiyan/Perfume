@@ -121,11 +121,5 @@ export function supabaseCatalog(): Catalog {
   };
 }
 
-/** A one-time address the browser can upload one photo to, and the link it will then have. */
-export async function createPhotoUpload(extension: "webp" | "jpg" | "png") {
-  const path = `${crypto.randomUUID()}.${extension}`;
-  const bucket = adminClient().storage.from(BUCKET);
-  const { data, error } = await bucket.createSignedUploadUrl(path);
-  if (error) throw new Error(error.message);
-  return { uploadUrl: data.signedUrl, publicUrl: bucket.getPublicUrl(path).data.publicUrl };
-}
+/** Where the uploaded pictures are. */
+export const photoBucket = () => adminClient().storage.from(BUCKET);

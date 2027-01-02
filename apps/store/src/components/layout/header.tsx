@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { brand } from "@/config/brand";
 import { categoryLabel, mainSize, packName, shortName, type Product } from "@/data/products";
 import { useCatalog } from "@/components/catalog";
 import type { Suggestion } from "@perfume/shared/server";
@@ -17,7 +16,7 @@ const fullScreen =
   "top-0 left-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-y-auto rounded-none bg-background p-0 ring-0 sm:max-w-none";
 
 export function Header() {
-  const { accounts, categories } = useCatalog();
+  const { name, accounts, categories } = useCatalog();
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState("");
@@ -59,8 +58,8 @@ export function Header() {
               Brands
             </Link>
           </div>
-          <Link href="/" className="type-h3 whitespace-nowrap">
-            {brand.name}
+          <Link href="/" className={`type-h3 ${name.length > 14 ? "text-center max-sm:!text-lg max-sm:!leading-tight sm:whitespace-nowrap" : "whitespace-nowrap"}`}>
+            {name}
           </Link>
           <div className="flex items-center justify-end">
             <button type="button" className="icon-btn" onClick={() => setSearch(true)} aria-label="Search">

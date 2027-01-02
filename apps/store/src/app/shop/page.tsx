@@ -45,7 +45,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/shop">): Pr
   const total = page > 1 || category ? await findProducts({ ...filters, perPage: PER_PAGE }).then((r) => r.total, () => 1) : 1;
   const own = shopHref(only) === shopHref(filters) && total > (page - 1) * PER_PAGE;
   const path = `/shop${category ? `?category=${encodeURIComponent(category)}` : ""}${page > 1 ? `${category ? "&" : "?"}page=${page}` : ""}`;
-  const meta = pageMeta({ title: title + (page > 1 ? `, page ${page}` : ""), description: `${page > 1 ? `Page ${page}. ` : ""}${description}`, path });
+  const meta = await pageMeta({ title: title + (page > 1 ? `, page ${page}` : ""), description: `${page > 1 ? `Page ${page}. ` : ""}${description}`, path });
   return own ? meta : { ...meta, alternates: undefined, robots: HIDDEN };
 }
 
