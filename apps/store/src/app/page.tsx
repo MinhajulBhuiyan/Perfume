@@ -1,9 +1,9 @@
-import { DEFAULTS, NEW_IN, TABS } from "@perfume/shared/site";
+import { DEFAULTS, GIFTS, NEW_IN, SALE, TABS } from "@perfume/shared/site";
 import { Adverts, Brands, Circles, Ovals } from "@/components/home/sections";
 import { Slider } from "@/components/home/slider";
 import { HomeTabs } from "@/components/home/tabs";
 import { brand } from "@/config/brand";
-import { categoryLabel } from "@/data/products";
+import { categoryLabel, type Product } from "@/data/products";
 import { getBrands, getLists, getNewestOf, getOvals, getSite, getTabs } from "@/lib/catalog";
 import { categoryHref, inOrder } from "@/lib/menu";
 import { extra } from "@/lib/parts";
@@ -27,9 +27,14 @@ export default async function Home() {
     throw new Error("The home page could not be read.");
   }
   const tabs = TABS.map(({ key, title }) => ({ key, title, products: chosen?.[key] ?? [] })).filter((t) => t.products.length);
+  const used = new Set(newest?.of.map((p) => p?.slug));
+  /** Its picture: one that no other circle has, if there is one. */
+  const other = (list: Product[] = []) => list.find((p) => !used.has(p.slug)) ?? list[0];
   const places = [
-    ...categories.map((c, i) => ({ label: categoryLabel(c), href: categoryHref(c), picture: site.categories[c], product: newest?.[i] })),
-    { label: NEW_IN, href: "/shop", picture: site.categories[NEW_IN], product: chosen?.new.find((p) => !newest?.some((n) => n?.slug === p.slug)) ?? chosen?.new[0] },
+    ...categories.map((c, i) => ({ label: categoryLabel(c), href: categoryHref(c), picture: site.categories[c], product: newest?.of[i] })),
+    ...(newest?.gift ? [{ label: GIFTS, href: "/gifting", picture: site.categories[GIFTS], product: newest.gift }] : []),
+    { label: NEW_IN, href: "/new", picture: site.categories[NEW_IN], product: other(chosen?.new) },
+    ...(chosen?.offers.length ? [{ label: SALE, href: "/sale", picture: site.categories[SALE], product: other(chosen.offers) }] : []),
   ];
   const words = { ...DEFAULTS, ...site.home };
 

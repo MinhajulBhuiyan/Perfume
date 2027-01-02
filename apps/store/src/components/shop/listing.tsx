@@ -46,8 +46,8 @@ type Props = { page: ListPage; filters: Filters; head?: React.ReactNode; foot?: 
 export async function Listing({ page, filters, head, foot }: Props) {
   const { regions, countries } = filters;
   const [{ products, total }, facets, place] = await Promise.all([
-    main(`${page.path}, the list of products`, findProducts({ ...filters, perPage: PER_PAGE })),
-    extra(`${page.path}, filters`, getFacets(filters)),
+    main(`${page.path.slice(1)}, the list of products`, findProducts({ ...filters, perPage: PER_PAGE })),
+    extra(`${page.path.slice(1)}, filters`, getFacets(filters)),
     regions.length === 1 ? extra("shop, about the region", getPlace("regions", regions[0])) : countries.length === 1 ? extra("shop, about the country", getPlace("countries", countries[0])) : undefined,
   ]);
   const help = total ? undefined : await extra("shop, help when nothing is found", getNoResults(filters.q, countFilters(filters, page) > 0));

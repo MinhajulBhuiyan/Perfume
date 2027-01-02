@@ -36,10 +36,22 @@ export async function getIndex() {
   return shopIndex();
 }
 
-/** How many products are for sale. */
-export async function getTotal() {
+/** The product types that are gifts, as the owner calls them. Only products with such a type are on the page Gifting: never a guess from a name. */
+const isGift = (e: Entry) => /\bgift/i.test(e.type);
+export async function getGiftTypes() {
+  return [...new Set((await getIndex()).filter(isGift).map((e) => e.type))];
+}
+
+/** The ids of what is on sale now. None when nothing is, or before 0017. */
+export async function getSale() {
   await connection();
-  return (await shopIndex()).length;
+  return shopSale();
+}
+
+/** How many products are for sale, and whether there are gift sets and a sale: for the menu. */
+export async function getExtras() {
+  const [index, sale] = await Promise.all([getIndex(), extra("every page, is there a sale", getSale())]);
+  return { total: index.length, gifts: index.some(isGift), onSale: !!sale?.length };
 }
 
 /** The products of these picks from the short list. One question, however many picks there are. */
@@ -69,11 +81,16 @@ export async function getTabs(chosen: TabPicks): Promise<Record<keyof TabPicks, 
   return { new: mine.length ? mine : newest, offers: real.length ? real : offers.filter(onSale), best: popular };
 }
 
-/** The newest product of each of these categories, for its picture. */
+/** The newest product of each of these categories, and the newest gift set, for the round pictures. */
 export async function getNewestOf(categories: string[]) {
-  await connection();
-  const index = await shopIndex();
-  return (await read(categories.map((name) => index.filter((e) => e.categories.includes(name)).slice(0, 1)))).map(([product]) => product);
+  const index = await getIndex();
+  const [gift, ...of] = (await read([index.filter(isGift), ...categories.map((name) => index.filter((e) => e.categories.includes(name)))].map((list) => list.slice(0, 1)))).map(([product]) => product);
+  return { of, gift };
+}
+
+/** The page New in, in the order of its tab on the home page: the products that the owner ticked, and then the newest. */
+export async function getNew(most: number) {
+  return (await read([first(await getIndex(), "new_arrival").slice(0, most)]))[0];
 }
 
 /** The newest product of each brand, for its picture. */
