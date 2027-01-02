@@ -5,13 +5,14 @@ import { usePathname } from "next/navigation";
 import { MotionConfig } from "motion/react";
 import { CatalogProvider } from "@/components/catalog";
 import { productsNow } from "@/lib/actions";
-import { useCart } from "@/lib/cart";
+import { useCart, type Limits } from "@/lib/cart";
 import { keepCompare, useCompare } from "@/lib/compare";
 
-type Props = { children: React.ReactNode; name: string; brands: number; categories: string[]; total: number; selling: boolean; accounts: boolean };
+type Props = { children: React.ReactNode; name: string; brands: number; categories: string[]; total: number; selling: boolean; limits?: Limits; accounts: boolean };
 
 export function Providers({ children, ...catalog }: Props) {
-  const { selling } = catalog;
+  const { selling, limits } = catalog;
+  const { ml, bottles } = limits ?? {};
   const open = useCart((s) => s.open);
   const quiet = usePathname() === "/checkout"; // says itself what changed in the bag
   const slugs = useCart((s) => [...new Set(s.lines.map((l) => l.slug))].sort().join(" "));
@@ -27,8 +28,8 @@ export function Providers({ children, ...catalog }: Props) {
     return stop;
   }, []);
   useEffect(() => {
-    useCart.setState({ selling });
-  }, [selling]);
+    useCart.setState({ selling, limits: ml && bottles ? { ml, bottles } : undefined });
+  }, [selling, ml, bottles]);
 
   // Read today's prices and stock again when the bag changes or opens, when the customer comes back to the tab,
   // and now and then while the bag is open.

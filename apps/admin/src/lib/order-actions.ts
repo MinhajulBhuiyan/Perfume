@@ -1,8 +1,10 @@
 "use server";
 // Every action here checks the session itself: they can be called without using the pages.
 import { revalidatePath } from "next/cache";
-import { ListError, removeMethod, saveCheckout, saveMethod, saveOrderNotes, setOrderStatus } from "@perfume/shared/server";
+import { clearAttention, getOrder, ListError, removeMethod, saveCheckout, saveMethod, saveOrderNotes, setOrderStatus } from "@perfume/shared/server";
 import { isStatus, parseMethod, parseSettings } from "@perfume/shared/orders";
+import { closePayPage, payMode } from "@perfume/shared/payments";
+import { sendInvoice } from "./mailer";
 import { requireSession } from "./session";
 
 type Errors = Record<string, string>;
@@ -29,7 +31,36 @@ async function change(what: () => Promise<void>): Promise<string | undefined> {
 export async function changeStatus(id: string, seen: string, status: string, restock: boolean) {
   await requireSession();
   if (!isId(id) || !isStatus(seen) || !isStatus(status)) return OLD;
-  return change(() => setOrderStatus(id, seen, status, restock === true));
+  return change(async () => {
+    // First the payment page: otherwise the customer could still pay for an order that is cancelled.
+    if (seen === "Awaiting payment" && status === "Cancelled") {
+      const page = (await getOrder(id))?.payment_page;
+      if (page && payMode()) {
+        const state = await closePayPage(page).catch((error) => {
+          console.error("Stripe did not close a payment page:", error instanceof Error ? error.message : "");
+          throw new ListError("Stripe did not answer, so the order is not cancelled. Try again.");
+        });
+        if (state === "complete") throw new ListError("The customer has just paid for this order. Reload this page in a minute.");
+      }
+    }
+    await setOrderStatus(id, seen, status, restock === true);
+  });
+}
+
+/** Sends the order confirmation with the invoice, also when it was sent before. */
+export async function sendInvoiceAgain(id: string) {
+  await requireSession();
+  if (!isId(id)) return OLD;
+  const problem = await sendInvoice(id, true);
+  revalidatePath("/", "layout");
+  return problem;
+}
+
+/** The owner has looked at the warning about the payment. */
+export async function attentionDone(id: string) {
+  await requireSession();
+  if (!isId(id)) return OLD;
+  return change(() => clearAttention(id));
 }
 
 export async function saveNotes(id: string, tracking: string, notes: string) {
@@ -42,6 +73,7 @@ export async function saveNotes(id: string, tracking: string, notes: string) {
 
 export async function switchCheckout(open: boolean) {
   await requireSession();
+  if (open === true && !(payMode() && process.env.STRIPE_WEBHOOK_SECRET)) return "Checkout cannot be opened yet: Stripe is not set up here, so nobody could pay.";
   return change(() => saveCheckout({ checkout_open: open === true }));
 }
 

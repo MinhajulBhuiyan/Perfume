@@ -38,7 +38,7 @@ export function SiteFieldInput({ field: f, value, now, error, uploading, onChang
     <div>
       <label className="block text-sm font-medium">
         {f.label}{hint}
-        {f.kind === "area" ? <textarea {...props} rows={3} className="field mt-1 py-2" /> : <input {...props} type={TYPES[f.kind] ?? "text"} className={`field mt-1 ${f.kind === "day" || f.kind === "number" ? "block max-w-48" : ""}`} />}
+        {f.kind === "area" ? <textarea {...props} rows={f.rows ?? 3} className="field mt-1 py-2" /> : <input {...props} type={TYPES[f.kind] ?? "text"} className={`field mt-1 ${f.kind === "day" || f.kind === "number" ? "block max-w-48" : ""}`} />}
       </label>
       {error && <span id={`${f.key}-error`} role="alert" className="mt-1 block text-sm font-medium text-danger">{error}</span>}
     </div>

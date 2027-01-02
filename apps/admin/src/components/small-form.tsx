@@ -6,11 +6,10 @@ import { saveDelivery, saveRules } from "@/lib/order-actions";
 type Field = { key: string; label: string; hint?: string; check?: boolean };
 const FIELDS: Record<"rules" | "delivery", Field[]> = {
   rules: [
-    { key: "hold_minutes", label: "Minutes to keep the bottles for an unpaid order", hint: "then it is cancelled automatically; for new orders only" },
+    { key: "hold_minutes", label: "Minutes to keep the bottles for an unpaid order", hint: "from 45 to 1440. Then it is cancelled automatically. The payment page closes 10 minutes earlier. For new orders only" },
     { key: "max_unpaid", label: "Unpaid orders for one customer at the same time", hint: "three times as many in one day" },
     { key: "max_items", label: "Most items in one order" },
     { key: "not_delivered", label: "Postcodes you do not deliver to", hint: "the first letters. JE is Jersey, GY is Guernsey, IM is the Isle of Man, BT is Northern Ireland" },
-    { key: "vat_rate", label: "VAT percentage", hint: "empty: no VAT line. The shop price stays the final price" },
   ],
   delivery: [
     { key: "name", label: "Name" },

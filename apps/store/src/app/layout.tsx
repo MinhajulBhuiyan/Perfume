@@ -43,11 +43,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const categories = lists?.categories ?? [];
   const brands = list?.length ?? 0;
   const selling = checkout?.open ?? false;
+  const limits = checkout?.open && checkout.max_ml && checkout.max_bottles ? { ml: checkout.max_ml, bottles: checkout.max_bottles } : undefined;
 
   return (
     <html lang="en-GB" className={`${cormorant.variable} ${hanken.variable}`}>
       <body className="flex min-h-dvh flex-col overflow-x-clip">
-        <Providers name={site.name} brands={brands} categories={categories} total={total ?? 0} selling={selling} accounts={checkout?.accounts ?? false}>
+        <Providers name={site.name} brands={brands} categories={categories} total={total ?? 0} selling={selling} limits={limits} accounts={checkout?.accounts ?? false}>
           <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-blush focus:px-5 focus:py-3">
             Skip to content
           </a>

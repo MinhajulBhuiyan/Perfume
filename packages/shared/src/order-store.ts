@@ -16,16 +16,21 @@ export async function findOrders({ q = "", status = "", customer = "", page = 1,
   return { orders: (data ?? []).map(({ order_items, ...o }) => ({ ...o, items: order_items.reduce((n, i) => n + i.qty, 0) })) as OrderRow[], total: count ?? 0 };
 }
 
+const ORDER = "id, number, key, status, created_at, pay_before, customer_id, name, email, phone, address1, address2, town, county, postcode, delivery_name, subtotal, discount, delivery_price, total, vat_rate, vat_included, tracking_number, notes, items:order_items(id, name, brand, ml, units, sku, image, price, qty, product_id, stock_state), events:order_events(id, at, status, who)";
+const PAYMENT = ", billing, terms_accepted_at, paid_at, payment_method, payment_page, payment_id, refunded, refunded_at, attention, invoice:invoices(number, email_state, email_error, email_at)";
+
 export async function getOrder(id: string): Promise<FullOrder | undefined> {
-  const { data, error } = await db().from("orders")
-    .select("id, number, key, status, created_at, pay_before, customer_id, name, email, phone, address1, address2, town, county, postcode, delivery_name, subtotal, discount, delivery_price, total, vat_rate, vat_included, tracking_number, notes, items:order_items(id, name, brand, ml, units, sku, image, price, qty, product_id, stock_state), events:order_events(id, at, status, who)")
+  const read = (what: string) => db().from("orders").select(what)
     .eq("id", id).order("id", { referencedTable: "items" }).order("id", { referencedTable: "events" }).maybeSingle();
+  let { data, error } = await read(ORDER + PAYMENT);
+  if (error && ["42703", "PGRST200"].includes(error.code)) ({ data, error } = await read(ORDER)); // 0016 did not run
   check(error);
   if (!data) return;
   const order = data as unknown as FullOrder;
   const next = await db().rpc("order_next", { status: order.status, sent: order.items.some((i) => i.stock_state === "sent") });
   check(next.error);
-  return { ...order, next: next.data as OrderStatus[] };
+  // Paid and Refunded come from Stripe, never from a button.
+  return { ...order, next: (next.data as OrderStatus[]).filter((s) => s !== "Paid" && s !== "Refunded") };
 }
 
 /** Changes the status, and the stock with it. seen: the status that was on the screen. */
@@ -64,7 +69,7 @@ export async function getDashboard(from: string, to: string): Promise<Dashboard>
 }
 
 /** The switch or the rules. The database refuses to open checkout while something that it needs is missing. */
-export async function saveCheckout(row: Partial<Pick<CheckoutState, "checkout_open" | "accounts_open" | "google_open" | "hold_minutes" | "max_unpaid" | "max_items" | "not_delivered" | "vat_rate">>) {
+export async function saveCheckout(row: Partial<Pick<CheckoutState, "checkout_open" | "accounts_open" | "google_open" | "hold_minutes" | "max_unpaid" | "max_items" | "not_delivered">>) {
   const { error } = await db().from("shop_settings").update(row).eq("only_row", true);
   check(error);
 }

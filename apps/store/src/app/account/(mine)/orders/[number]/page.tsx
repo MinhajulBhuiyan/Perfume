@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ukTime } from "@perfume/shared/orders";
 import { myOrder } from "@perfume/shared/server";
-import { aboutOrder, OrderView } from "@/components/order/order-view";
+import { aboutOrder, InvoiceLink, OrderView } from "@/components/order/order-view";
 import { requireAccount } from "@/lib/account";
 import { askInTurn } from "@/lib/ask";
 import { main } from "@/lib/parts";
@@ -21,6 +21,7 @@ export default async function MyOrderPage({ params }: PageProps<"/account/orders
       <Link href="/account" className="link type-label text-muted-foreground">All orders</Link>
       <h1 className="type-h3 mt-5">Order {order.number}</h1>
       <p className="type-body mt-3 max-w-2xl">{aboutOrder(order)}</p>
+      {order.invoice && <InvoiceLink href={`/account/orders/${order.number}/invoice`} />}
       <section aria-labelledby="steps" className="mt-8">
         <h2 id="steps" className="type-h3 mb-3">Where is it?</h2>
         {order.tracking_number && <p className="type-body mb-3">Tracking number: <span className="font-medium">{order.tracking_number}</span></p>}

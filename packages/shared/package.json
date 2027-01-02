@@ -9,6 +9,9 @@
     "./account-auth": "./src/account-auth.ts",
     "./product-fields": "./src/product-fields.ts",
     "./bulk": "./src/bulk.ts",
+    "./invoice": "./src/invoice.ts",
+    "./invoice-pdf": "./src/invoice-pdf.ts",
+    "./payments": "./src/payments.ts",
     "./lists": "./src/lists.ts",
     "./rich": "./src/rich.ts",
     "./site": "./src/site.ts",
@@ -18,6 +21,11 @@
   },
   "type": "module",
   "dependencies": {
-    "@supabase/supabase-js": "^2.121.0"
+    "@supabase/supabase-js": "^2.121.0",
+    "pdfkit": "^0.22.0",
+    "stripe": "^23.4.0"
+  },
+  "devDependencies": {
+    "@types/pdfkit": "^0.17.7"
   }
 }

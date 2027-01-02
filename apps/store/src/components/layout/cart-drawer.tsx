@@ -8,14 +8,15 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { ProductPhoto } from "@/components/product/photo";
 import { Price } from "@/components/product/price";
 import { BACKORDER, inStock, money, packName, shortName, sizeLabel } from "@/data/products";
-import { linesNow, useCart } from "@/lib/cart";
+import { linesNow, overLimit, useCart } from "@/lib/cart";
 
 export function CartDrawer() {
-  const { lines, notices, open, known, selling, setOpen, setQty, dismiss } = useCart();
+  const { lines, notices, open, known, selling, limits, setOpen, setQty, dismiss } = useCart();
   const [note, setNote] = useState(false);
-  const items = linesNow({ lines, known, selling });
+  const items = linesNow({ lines, known, selling, limits });
   // What is not for sale any more is shown, but not counted.
   const live = items.filter((i) => !i.off);
+  const over = overLimit({ selling, limits }, live);
   const count = live.reduce((n, i) => n + i.qty, 0);
   const total = live.reduce((sum, i) => sum + i.size!.price * i.qty, 0);
 
@@ -95,7 +96,9 @@ export function CartDrawer() {
               <span>Subtotal</span>
               <span>{money(total)}</span>
             </div>
-            {selling ? (
+            {over ? (
+              <p role="alert" className="type-small rounded-2xl bg-blush p-4">{over}</p>
+            ) : selling ? (
               <Link href="/checkout" onClick={() => setOpen(false)} className="btn btn-solid w-full">
                 Checkout
               </Link>

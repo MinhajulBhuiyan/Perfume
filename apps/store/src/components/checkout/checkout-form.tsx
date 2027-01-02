@@ -9,8 +9,10 @@ import { Field } from "@/components/field";
 import { ProductPhoto } from "@/components/product/photo";
 import { money, packName, shortName, sizeLabel } from "@/data/products";
 import { productsNow } from "@/lib/actions";
-import { linesNow, useCart } from "@/lib/cart";
-import { placeOrder } from "@/lib/checkout-actions";
+import { linesNow, overLimit, useCart, type Limits } from "@/lib/cart";
+import { isPaid, placeOrder } from "@/lib/checkout-actions";
+import { emptyPaid } from "@/lib/paying";
+import { keepPaying, readPaying } from "@/lib/paying-store";
 import { Totals } from "./totals";
 
 const FIELDS = [
@@ -35,13 +37,29 @@ const randomId = () => {
 const ADDRESS = ["address1", "address2", "town", "county", "postcode"] as const;
 const sameAddress = (a: Address, v: Record<Key, string>) => ADDRESS.every((k) => a[k].toLowerCase().replace(/\s/g, "") === v[k].toLowerCase().replace(/\s/g, ""));
 
-type Props = { methods: Delivery[]; vatRate: number | null; accounts: boolean; account?: Account };
+const BILLING = FIELDS.filter((f) => f.key !== "email" && f.key !== "phone");
+const NO_BILLING = Object.fromEntries(BILLING.map((f) => [f.key, ""])) as Record<(typeof BILLING)[number]["key"], string>;
 
-export function CheckoutForm({ methods, vatRate, accounts, account }: Props) {
+// What was typed, until this tab is closed: for a customer who comes back from the payment page.
+const TYPED = "sporshiya-checkout";
+type Typed = { values: Record<Key, string>; picked: string; billing: typeof NO_BILLING; other: boolean };
+function readTyped(): Typed | undefined {
+  try {
+    const t = JSON.parse(sessionStorage.getItem(TYPED) ?? "null");
+    return t ? { values: { ...EMPTY, ...t.values }, picked: String(t.picked ?? ""), billing: { ...NO_BILLING, ...t.billing }, other: t.other === true } : undefined;
+  } catch {
+    return;
+  }
+}
+
+type Props = { limits?: Limits; methods: Delivery[]; vatRate: number | null; accounts: boolean; account?: Account; back: boolean };
+
+export function CheckoutForm({ limits, methods, vatRate, accounts, account, back }: Props) {
   const router = useRouter();
   const { lines, known, selling, ready, notices, dismiss } = useCart();
-  const items = linesNow({ lines, known, selling });
+  const items = linesNow({ lines, known, selling, limits });
   const live = items.filter((i) => !i.off);
+  const over = overLimit({ selling, limits }, live);
   const [values, setValues] = useState(() => {
     if (!account) return EMPTY;
     const { addresses: [first], ...me } = account;
@@ -49,10 +67,13 @@ export function CheckoutForm({ methods, vatRate, accounts, account }: Props) {
   });
   const [keep, setKeep] = useState(true); // the address, in the account
   const [picked, setPicked] = useState("");
+  const [other, setOther] = useState(false); // another billing address
+  const [billing, setBilling] = useState(NO_BILLING);
+  const [terms, setTerms] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string[]>([]);
   const [busy, startPlacing] = useTransition();
-  const [placed, setPlaced] = useState(false);
+  const [placed, setPlaced] = useState(""); // what is said while the next page opens
   const alert = useRef<HTMLDivElement>(null);
   const attempt = useRef({ content: "", id: "" });
 
@@ -68,26 +89,60 @@ export function CheckoutForm({ methods, vatRate, accounts, account }: Props) {
     if (wrong.length || marked) alert.current?.focus();
   }, [errors, problem]); // eslint-disable-line react-hooks/exhaustive-deps -- only after an answer
 
+  useEffect(() => {
+    const typed = back ? readTyped() : undefined;
+    if (typed) {
+      setValues(typed.values); // eslint-disable-line react-hooks/set-state-in-effect -- the server does not know it
+      setPicked(typed.picked);
+      setBilling(typed.billing);
+      setOther(typed.other);
+    }
+    // The browser can show this page again as it was left.
+    const again = (e: PageTransitionEvent) => e.persisted && setPlaced("");
+    window.addEventListener("pageshow", again);
+    return () => window.removeEventListener("pageshow", again);
+  }, [back]);
+  useEffect(() => {
+    // Paid, but the page after the payment was never opened here.
+    const paying = ready ? readPaying() : undefined;
+    if (paying) isPaid(paying.key).then((paid) => paid && emptyPaid(paying.key)).catch(() => {});
+  }, [ready]);
+
+  const clear = (key: string) => setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== key)));
   const set = (key: string, value: string) => {
     setValues((v) => ({ ...v, [key]: value }));
-    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== key)));
+    clear(key);
   };
 
   const readAgain = () => productsNow([...new Set(lines.map((l) => l.slug))]).then((now) => useCart.getState().sync(now, true)).catch(() => {});
 
-  const place = () =>
+  const place = (again = false): void =>
     startPlacing(async () => {
-      const order = { ...values, delivery: way ? String(way.id) : "", total, lines: live.map((i) => ({ slug: i.slug, ml: i.ml, units: i.units ?? 1, qty: i.qty })) };
+      const order = { ...values, terms, ...(other && { billing }), delivery: way ? String(way.id) : "", total, lines: live.map((i) => ({ slug: i.slug, ml: i.ml, units: i.units ?? 1, qty: i.qty })) };
       // The same order sent again keeps its id, so that it is never placed twice. Another order gets another one.
       const content = JSON.stringify(order);
-      if (attempt.current.content !== content) attempt.current = { content, id: randomId() };
+      const paying = readPaying();
+      if (again) attempt.current = { content, id: randomId() };
+      else if (paying?.content === content) attempt.current = { content, id: paying.attempt };
+      else if (attempt.current.content !== content) attempt.current = { content, id: randomId() };
       setErrors({});
       setProblem([]);
-      const answer = await placeOrder({ ...order, attempt: attempt.current.id, save: !!account && keep && !account.addresses.some((a) => sameAddress(a, values)) }).catch(() => ({ failed: true as const }));
+      const previous = paying && paying.attempt !== attempt.current.id ? paying.key : undefined;
+      const answer = await placeOrder({ ...order, attempt: attempt.current.id, previous, save: !!account && keep && !account.addresses.some((a) => sameAddress(a, values)) }).catch(() => ({ failed: true as const }));
+      if (previous && !("failed" in answer)) keepPaying(); // that order is over
       if ("key" in answer && answer.key) {
-        setPlaced(true);
-        for (const i of live) useCart.getState().setQty(i, 0);
-        router.push(`/order/${answer.key}`);
+        if ("over" in answer && answer.over && !again) return place(true); // that order was cancelled: a new one
+        if ("paid" in answer && answer.paid) {
+          setPlaced("Your order is already paid. One moment…");
+          return router.push(`/order/${answer.key}`);
+        }
+        keepPaying({ key: answer.key, attempt: attempt.current.id, content, lines: order.lines });
+        try {
+          sessionStorage.setItem(TYPED, JSON.stringify({ values, picked, billing, other } satisfies Typed));
+        } catch {}
+        setPlaced("Your order is saved. The payment page opens now…");
+        if ("url" in answer && answer.url) location.assign(answer.url);
+        else router.push(`/order/${answer.key}`); // with a button to try the payment again
       } else if ("errors" in answer && answer.errors) setErrors(answer.errors);
       else if ("closed" in answer && answer.closed) setProblem(["Online checkout is not open just now. Nothing was ordered."]);
       else if ("bag" in answer && answer.bag) {
@@ -101,7 +156,7 @@ export function CheckoutForm({ methods, vatRate, accounts, account }: Props) {
       } else setProblem(["The shop did not answer. Please try again: you will not order twice."]);
     });
 
-  if (placed) return <p role="status" className="type-h3">Your order is placed. One moment…</p>;
+  if (placed) return <p role="status" className="type-h3">{placed}</p>;
   if (!ready || lines.length > items.length) return <p role="status" className="type-body text-muted-foreground">Loading your bag…</p>;
   if (!live.length)
     return (
@@ -117,11 +172,12 @@ export function CheckoutForm({ methods, vatRate, accounts, account }: Props) {
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (!busy) place();
+        if (!busy && !over) place();
       }}
       className="grid items-start gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-16"
     >
       <div className="space-y-12">
+        {back && !wrong.length && !marked && <p role="status" className="type-small rounded-2xl bg-blush p-4">The payment was cancelled. No money was taken. Your bag is still here.</p>}
         {(wrong.length > 0 || marked || notices.length > 0) && (
           <div ref={alert} tabIndex={-1} role="alert" className="type-small rounded-2xl bg-blush p-4">
             <ul className="space-y-2">
@@ -150,6 +206,12 @@ export function CheckoutForm({ methods, vatRate, accounts, account }: Props) {
                 <Field key={f.key} id={f.key} label={f.label} type={"type" in f ? f.type : undefined} autoComplete={f.autoComplete} value={values[f.key]} error={errors[f.key]} onChange={(v) => set(f.key, v)} className={f.key === "name" || f.key.startsWith("address") ? "sm:col-span-2" : ""} />
               ))}
             </div>
+            {part.title !== "Your details" && (
+              <label className="mt-5 flex cursor-pointer items-center gap-3">
+                <input type="checkbox" checked={!other} onChange={(e) => setOther(!e.target.checked)} className="size-5 shrink-0 accent-primary" />
+                My billing address is the same
+              </label>
+            )}
             {part.title !== "Your details" && account && !account.addresses.some((a) => sameAddress(a, values)) && (
               <label className="mt-5 flex cursor-pointer items-center gap-3">
                 <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="size-5 shrink-0 accent-primary" />
@@ -158,6 +220,16 @@ export function CheckoutForm({ methods, vatRate, accounts, account }: Props) {
             )}
           </fieldset>
         ))}
+        {other && (
+          <fieldset>
+            <legend className="type-h3 mb-5">Billing address in the UK</legend>
+            <div className="grid gap-5 sm:grid-cols-2">
+              {BILLING.map((f) => (
+                <Field key={f.key} id={`billing_${f.key}`} label={f.label} autoComplete={`billing ${f.autoComplete}`} value={billing[f.key]} error={errors[`billing_${f.key}`]} onChange={(v) => { setBilling((b) => ({ ...b, [f.key]: v })); clear(`billing_${f.key}`); }} className={f.key === "name" || f.key.startsWith("address") ? "sm:col-span-2" : ""} />
+              ))}
+            </div>
+          </fieldset>
+        )}
         <fieldset aria-describedby={errors.delivery ? "delivery-error" : undefined}>
           <legend className="type-h3 mb-5">Delivery</legend>
           <div className="space-y-3">
@@ -194,8 +266,14 @@ export function CheckoutForm({ methods, vatRate, accounts, account }: Props) {
         {items.length > live.length && <p className="type-small mt-4 text-muted-foreground">Some of your bag cannot be ordered just now. It is not in this order.</p>}
         <button type="button" onClick={() => useCart.getState().setOpen(true)} className="link type-label mt-4 cursor-pointer text-muted-foreground">Change your bag</button>
         <Totals subtotal={subtotal} delivery={delivery} total={total} vatRate={vatRate} />
-        <button type="submit" disabled={busy} className="btn btn-solid mt-6 w-full disabled:cursor-default disabled:opacity-60">{busy ? "Placing your order…" : "Place order"}</button>
-        <p className="type-small mt-3 text-center text-muted-foreground">No payment is taken now.</p>
+        <label className="type-small mt-6 flex cursor-pointer items-start gap-3">
+          <input type="checkbox" name="terms" checked={terms} onChange={(e) => { setTerms(e.target.checked); clear("terms"); }} aria-invalid={!!errors.terms} aria-describedby={errors.terms ? "terms-error" : undefined} className="size-5 shrink-0 accent-primary" />
+          <span>I accept the <a href="/terms" target="_blank" className="link font-medium">Terms</a> and <a href="/returns" target="_blank" className="link font-medium">Returns policy</a></span>
+        </label>
+        {errors.terms && <p id="terms-error" className="type-small mt-1.5 font-medium text-primary">{errors.terms}</p>}
+        {over && <p role="alert" className="type-small mt-6 rounded-2xl bg-blush p-4">{over}</p>}
+        <button type="submit" disabled={busy || !!over} className="btn btn-solid mt-6 w-full disabled:cursor-default disabled:opacity-60">{busy ? "One moment…" : delivery === undefined ? "Pay by card" : `Pay ${money(total)}`}</button>
+        <p className="type-small mt-3 text-center text-muted-foreground">You pay on the safe page of Stripe, by card, Apple Pay or Google Pay.</p>
       </section>
     </form>
   );

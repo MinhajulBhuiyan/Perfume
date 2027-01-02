@@ -4,10 +4,10 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { switchCheckout } from "@/lib/order-actions";
 
-type Props = { open: boolean; running: boolean; lastRun: string | null; forSale: number; uncounted: number; ready: boolean };
+type Props = { open: boolean; running: boolean; lastRun: string | null; forSale: number; uncounted: number; ready: boolean; tooLarge: number; missing?: string[]; pay?: "test" | "live"; messages: boolean; mail: boolean };
 
 /** Opens and closes checkout in the shop, and says first what is not ready for it. */
-export function CheckoutSwitch({ open, running, lastRun, forSale, uncounted, ready }: Props) {
+export function CheckoutSwitch({ open, running, lastRun, forSale, uncounted, ready, tooLarge, missing: needs = [], pay, messages, mail }: Props) {
   const [problem, setProblem] = useState("");
   const [busy, startSwitching] = useTransition();
   const sizes = (n: number) => `${n} ${n === 1 ? "size" : "sizes"}`;
@@ -16,7 +16,7 @@ export function CheckoutSwitch({ open, running, lastRun, forSale, uncounted, rea
   const flip = () => {
     const question = open
       ? "Close checkout? Customers cannot place orders any more. Orders that are there stay."
-      : `Open checkout in the shop for everybody?\n\n${missing}\n\nCard payment does not work yet: orders are saved as “Awaiting payment” and no money is taken.`;
+      : `Open checkout in the shop for everybody?\n\n${missing}\n\n${pay === "live" ? "Customers pay with real money." : "Stripe is in TEST mode: no real money is taken, so this is not for real customers yet."}`;
     if (!window.confirm(question)) return;
     setProblem("");
     startSwitching(async () => setProblem((await switchCheckout(!open)) ?? ""));
@@ -32,7 +32,16 @@ export function CheckoutSwitch({ open, running, lastRun, forSale, uncounted, rea
         </li>
         <li className={ready ? "" : "font-medium text-danger"}>{ready ? "There is an active delivery method." : "There is no active delivery method with a price yet. Add one below."}</li>
         <li className={running ? "" : "font-medium text-danger"}>{running ? `The automatic cancellation of unpaid orders works. Last run: ${lastRun}.` : `The automatic cancellation of unpaid orders is not running.${lastRun ? ` Last run: ${lastRun}.` : ""}`}</li>
-        <li className="font-medium text-danger">Card payment is not built yet. Keep checkout off in the real shop until it is.</li>
+        {tooLarge > 0 && <li>{sizes(tooLarge)} {tooLarge === 1 ? "is" : "are"} over the <Link href="/business" className="underline">parcel limits</Link>, so customers cannot order {tooLarge === 1 ? "it" : "them"}.</li>}
+        <li className={pay && messages ? "" : "font-medium text-danger"}>
+          {!pay ? "The Stripe key is not set here, so nobody can pay yet (STRIPE_SECRET_KEY)." : !messages ? "The secret for the messages of Stripe is not set, so an order would never become Paid (STRIPE_WEBHOOK_SECRET)." : pay === "live" ? "Stripe is ready. Customers pay with real money." : "Stripe is ready in TEST mode: no real money is taken."}
+        </li>
+        <li className={mail ? "" : "font-medium text-danger"}>{mail ? "Emails with the invoice are set up." : "Emails with the invoice are not set up yet (GMAIL_USER and GMAIL_APP_PASSWORD). Orders work without them."}</li>
+        {needs.length > 0 && (
+          <li className="font-medium text-danger">
+            Still missing: {needs.join(", ")}. See <Link href="/business" className="underline">Business and invoices</Link> and <Link href="/pages" className="underline">Information pages</Link>.
+          </li>
+        )}
       </ul>
       {problem && <p role="alert" className="mt-4 rounded-lg border border-danger px-4 py-3 text-sm text-danger">{problem}</p>}
       <button type="button" disabled={busy} onClick={flip} className={`${open ? "btn" : "btn-line"} mt-4`}>{busy ? "One moment…" : open ? "Turn checkout off" : "Turn checkout on"}</button>

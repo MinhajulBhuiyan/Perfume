@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { money } from "@perfume/shared";
 import { isStatus, ukTime } from "@perfume/shared/orders";
-import { findOrders } from "@perfume/shared/server";
+import { findOrders, getPaymentProblems } from "@perfume/shared/server";
 import { requireSession } from "@/lib/session";
 import { OrderFilters } from "@/components/order-filters";
 import { Pages } from "@/components/pages";
@@ -18,13 +18,19 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
   const filters = { q: one(params.q), status: isStatus(params.status) ? params.status : "", customer: /^\d{1,15}$/.test(one(params.customer)) ? one(params.customer) : "" };
   const page = Math.min(10000, Math.max(1, Math.floor(Number(one(params.page)) || 1)));
-  const found = await findOrders({ ...filters, page, perPage: PER_PAGE }).catch((e) => {
-    console.error("Database read failed:", e instanceof Error ? e.message : "");
-  });
+  const failed = (e: unknown) => console.error("Database read failed:", e instanceof Error ? e.message : "");
+  const [found, problems] = await Promise.all([findOrders({ ...filters, page, perPage: PER_PAGE }).catch(failed), getPaymentProblems().catch(failed)]);
 
   return (
     <>
       <h1 className="text-2xl font-semibold">Orders</h1>
+      {!!problems?.length && (
+        <section aria-label="Needs attention" className="mt-4 rounded-lg border border-danger px-4 py-3 text-sm text-danger">
+          <ul className="space-y-1">
+            {problems.map((p, i) => <li key={i}><Link href={`/orders/${p.id}`} className="font-medium underline">{p.number}</Link>: {p.what}</li>)}
+          </ul>
+        </section>
+      )}
       {filters.customer && (
         <p className="mt-2 text-sm text-ink-soft">
           Orders of one customer. <Link href="/orders" className="underline">Show all orders</Link>

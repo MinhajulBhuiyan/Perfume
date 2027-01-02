@@ -19,6 +19,11 @@ export const aboutOrder = (o: SeenOrder): string => {
   }
 };
 
+/** The browser saves the PDF. Not a Link: it is not a page. */
+export const InvoiceLink = ({ href }: { href: string }) => <a href={href} className="btn btn-line mt-6">Download invoice (PDF)</a>;
+
+const Address = ({ lines }: { lines: string[] }) => <address className="type-body not-italic">{lines.filter(Boolean).map((line, i) => <span key={i} className="block">{line}</span>)}</address>;
+
 /** What was ordered, and where it goes. */
 export function OrderView({ order }: { order: SeenOrder }) {
   return (
@@ -42,11 +47,12 @@ export function OrderView({ order }: { order: SeenOrder }) {
       </section>
       <section aria-labelledby="address">
         <h2 id="address" className="type-h3 mb-3">Delivery</h2>
-        <address className="type-body not-italic">
-          {[order.name, ...order.address].filter(Boolean).map((line, i) => <span key={i} className="block">{line}</span>)}
-        </address>
+        <Address lines={[order.name, ...order.address]} />
         <p className="type-body mt-4">{order.delivery_name}</p>
         <p className="type-small mt-4 text-muted-foreground">{order.email}<br />{order.phone}</p>
+        {order.billing && <><h2 className="type-h3 mt-8 mb-3">Billing address</h2><Address lines={order.billing} /></>}
+        {order.paid_at && <><h2 className="type-h3 mt-8 mb-3">Payment</h2><p className="type-body">Paid on {ukTime(order.paid_at)}{order.payment_method && ` by ${order.payment_method}`}.</p></>}
+        {!!order.refunded && order.refunded_at && <p className="type-body mt-2">We paid {money(order.refunded)} back on {ukTime(order.refunded_at)}.</p>}
         <Link href="/shop" className="btn btn-line mt-8">Back to the shop</Link>
       </section>
     </div>

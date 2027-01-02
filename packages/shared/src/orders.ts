@@ -8,7 +8,7 @@ export const isStatus = (v: unknown): v is OrderStatus => ORDER_STATUSES.include
 /** A way of delivery that a customer can choose. */
 export type Delivery = { id: number; name: string; note: string; price: number; free_over: number | null };
 /** accounts: customers can have an account. Not there while the database does not know accounts. */
-export type Checkout = { accounts?: boolean; google?: boolean } & ({ open: false } | { open: true; methods: Delivery[]; hold_minutes: number; vat_rate: number | null });
+export type Checkout = { accounts?: boolean; google?: boolean } & ({ open: false } | { open: true; methods: Delivery[]; hold_minutes: number; vat_rate: number | null; max_ml?: number; max_bottles?: number });
 
 /** What the delivery costs for items of this price. Only to show it: the database works it out again. */
 export const deliveryCost = (d: Delivery, items: number) => (d.free_over !== null && items >= d.free_over ? 0 : d.price);
@@ -37,7 +37,16 @@ export type SeenOrder = {
   vat_included: number | null;
   tracking_number: string;
   items: OrderLine[];
+  // Not there before 0016.
+  billing?: string[] | null; // nothing: the same as the delivery address
+  paid_at?: string | null;
+  payment_method?: string;
+  refunded?: number;
+  refunded_at?: string | null;
+  invoice?: string | null; // its number
 };
+
+export type BillingAddress = { name: string; address1: string; address2: string; town: string; county: string; postcode: string };
 
 /** What the checkout sends. */
 export type OrderInput = {
@@ -54,6 +63,9 @@ export type OrderInput = {
   total: number; // what the customer saw: only compared, never used
   lines: { slug: string; ml: number; units: number; qty: number }[];
   save?: boolean; // keep the address in the account
+  terms: boolean; // the customer accepts the Terms and Returns policy
+  billing?: BillingAddress; // only when it is another address
+  previous?: string; // the key of an order that this one replaces, when it is not paid
 };
 /** key: the order is placed. Otherwise nothing was saved, and this is why. */
 export type Placed = { key?: string; closed?: boolean; errors?: Record<string, string>; bag?: string[]; total?: number };
@@ -64,7 +76,13 @@ export const ukTime = (iso: string) => new Intl.DateTimeFormat("en-GB", { dateSt
 // For the panel --------------------------------------------------------------------------------------
 
 export type OrderRow = { id: number; number: string; status: OrderStatus; created_at: string; name: string; email: string; postcode: string; total: number; items: number };
-export type FullOrder = Omit<SeenOrder, "address" | "items"> & {
+export type FullOrder = Omit<SeenOrder, "address" | "items" | "billing" | "invoice"> & {
+  billing?: BillingAddress | null;
+  terms_accepted_at?: string | null;
+  payment_page?: string;
+  payment_id?: string | null;
+  attention?: string; // something about the payment that the owner must look at
+  invoice?: { number: string; email_state: "waiting" | "sending" | "sent" | "failed"; email_error: string; email_at: string | null } | null;
   id: number;
   key: string;
   customer_id: number;
@@ -94,6 +112,8 @@ export type CheckoutState = {
   running: boolean; // the automatic cancellation
   for_sale: number;
   uncounted: number;
+  too_large?: number; // sizes over the parcel limits. This and the next one are not there before 0016
+  missing?: string[]; // what checkout still needs
   methods: DeliveryMethod[];
 };
 
@@ -148,13 +168,11 @@ export function parseSettings(input: Record<string, unknown>) {
     return n;
   };
   const row = {
-    hold_minutes: whole("hold_minutes", 15, 10080),
+    hold_minutes: whole("hold_minutes", 45, 1440),
     max_unpaid: whole("max_unpaid", 1, 20),
     max_items: whole("max_items", 1, 500),
     not_delivered: [...new Set(words(input.not_delivered, 300).toUpperCase().split(/[\s,;]+/).filter(Boolean))],
-    vat_rate: words(input.vat_rate, 10) ? amount(words(input.vat_rate, 10).replace(/\s*%$/, "")) : null,
   };
   if (row.not_delivered.some((a) => !/^[A-Z]{1,2}$/.test(a))) errors.not_delivered = "Enter only the first letters of the postcodes, such as JE, GY, IM.";
-  if (row.vat_rate !== null && !(row.vat_rate > 0 && row.vat_rate <= 100)) errors.vat_rate = "Leave empty, or enter a percentage, such as 20.";
   return Object.keys(errors).length ? { errors } : { row };
 }

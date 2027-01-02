@@ -1,7 +1,8 @@
 // What the shop reads from Supabase, with the public key. Filters, prices and what is for sale are decided in the
 // database (supabase/migrations/0008_client_wishes.sql). SKU, cost, supplier and stock limits cannot be read with this key.
 // Everything here throws when the database cannot be reached.
-import type { Checkout, OrderInput, Placed, SeenOrder } from "./orders.ts";
+import type { Invoice } from "./invoice.ts";
+import type { Checkout, OrderInput, OrderStatus, Placed, SeenOrder } from "./orders.ts";
 import type { Product } from "./products.ts";
 import type { RichDoc } from "./rich.ts";
 import { readSite, type PageRow, type PageSlug, type Site } from "./site.ts";
@@ -267,6 +268,27 @@ export async function shopPlaceOrder(order: OrderInput & { visitor: string }, lo
   if (login && loginOver(error)) ({ data, error } = await db().rpc("place_order", { o: order })); // as a guest
   if (error) throw failed(error);
   return data as Placed;
+}
+
+/** Keeps which payment page belongs to an order, or only gives it. Empty: there is none. */
+export async function shopPayPage(key: string, page = ""): Promise<string> {
+  const { data, error } = await db().rpc("payment_page", { the_key: key, page });
+  if (error) throw failed(error);
+  return data ?? "";
+}
+
+/** The customer does not pay: the bottles are free again. Gives what the order is now. */
+export async function shopGiveUp(key: string): Promise<OrderStatus | null> {
+  const { data, error } = await db().rpc("give_up_order", { the_key: key });
+  if (error) throw failed(error);
+  return data;
+}
+
+/** The invoice of a paid order, for who has its link. */
+export async function shopInvoice(key: string): Promise<Invoice | null> {
+  const { data, error } = await db().rpc("invoice_seen", { the_key: key });
+  if (error) throw failed(error);
+  return data;
 }
 
 /** One order, for who has its link. */

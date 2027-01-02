@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { Limits } from "@/lib/cart";
 
 type Catalog = {
   name: string; // of the shop
@@ -8,6 +9,7 @@ type Catalog = {
   categories: string[];
   total: number; // how many products the shop sells
   selling: boolean; // checkout is open
+  limits?: Limits; // what fits in one parcel
   accounts: boolean; // customers can have an account
 };
 

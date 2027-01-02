@@ -4,22 +4,20 @@ import { useState, useTransition } from "react";
 import { ORDER_STATUSES, type OrderStatus } from "@perfume/shared/orders";
 import { changeStatus } from "@/lib/order-actions";
 
-type Props = { id: string; number: string; status: OrderStatus; next: OrderStatus[]; sent: boolean };
+type Props = { id: string; number: string; status: OrderStatus; next: OrderStatus[] };
 type Step = { to: OrderStatus; label: string; ask?: string; restock?: boolean };
 
 const USUAL: OrderStatus[] = ["Awaiting payment", "Paid", "Processing", "Shipped", "Delivered"];
 
 /** The steps an order can take now. What each one does with the stock is said before it is done. */
-function steps({ number, status, next, sent }: Props): Step[] {
+function steps({ number, status, next }: Props): Step[] {
   return next.flatMap((to): Step[] => {
     if (to === "Returned")
       return [
         { to, restock: true, label: "Returned, put back in stock", ask: `Order ${number} is returned and the bottles go back in stock. Only for bottles that can be sold again.` },
         { to, restock: false, label: "Returned, not back in stock", ask: `Order ${number} is returned. The stock does not change.` },
       ];
-    if (to === "Cancelled") return [{ to, label: "Cancel the order", ask: `Cancel order ${number}? The bottles can be sold again.${status === "Awaiting payment" ? "" : " This sends no money back: do that yourself."}` }];
-    if (to === "Refunded") return [{ to, label: "Mark as Refunded", ask: `Mark order ${number} as refunded? This sends no money back: do that yourself. ${sent ? "The stock does not change." : "The bottles can be sold again."}` }];
-    if (status === "Cancelled") return [{ to, label: `Open again as ${to}`, ask: `Open order ${number} again? The bottles are reserved again, if there are enough.` }];
+    if (to === "Cancelled") return [{ to, label: "Cancel the order", ask: `Cancel order ${number}? The bottles can be sold again.` }];
     const back = USUAL.indexOf(to) < ORDER_STATUSES.indexOf(status);
     if (back) return [{ to, label: `Back to ${to}`, ask: `Put order ${number} back to “${to}”?${status === "Shipped" ? " The bottles are counted as on the shelf again." : ""}` }];
     return [{ to, label: `Mark as ${to}`, ...(to === "Shipped" ? { ask: `Mark order ${number} as shipped? The bottles are taken off the stock.` } : {}) }];
@@ -48,6 +46,8 @@ export function OrderStatusButtons(props: Props) {
           </button>
         ))}
         {!all.length && <p className="text-sm text-ink-soft">This order is finished.</p>}
+        {props.status === "Awaiting payment" && <p className="text-sm text-ink-soft">It becomes Paid by itself when the payment arrives.</p>}
+        {!["Awaiting payment", "Cancelled", "Refunded"].includes(props.status) && <p className="text-sm text-ink-soft">To pay money back, or to stop a paid order, make a refund in the Stripe dashboard. The order here follows by itself.</p>}
       </div>
     </section>
   );

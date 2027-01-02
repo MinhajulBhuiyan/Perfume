@@ -3,6 +3,9 @@
 import type { PictureKind } from "./picture.ts";
 import { parseRich, safeLink, safePicture, type RichDoc, type RichNode } from "./rich.ts";
 
+/** The one address of the shop, without / at the end. */
+export const SHOP_ADDRESS = "https://www.sporshiya.com";
+
 /** What the shop shows while the owner has written nothing else. */
 export const DEFAULTS = {
   name: "Sporshiya",
@@ -28,6 +31,7 @@ export type SiteField = {
   required?: boolean;
   picture?: PictureKind;
   host?: string; // social: the website it must be on
+  rows?: number; // area: how high it is
 };
 export type SiteSection = { title: string; about?: string; fields: SiteField[] };
 

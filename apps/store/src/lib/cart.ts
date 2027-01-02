@@ -1,8 +1,12 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { canBuy, maxQty, sizeLabel, type Product } from "@/data/products";
+import { readPaying } from "./paying-store";
 
 export type CartLine = { slug: string; ml: number; units?: number; qty: number; name?: string };
+
+/** What fits in one parcel. Said only while checkout is open, like NOT_YET. */
+export type Limits = { ml: number; bottles: number };
 
 type Cart = {
   lines: CartLine[];
@@ -10,6 +14,7 @@ type Cart = {
   open: boolean;
   known: Record<string, Product>; // the products behind the lines; not saved
   selling: boolean; // checkout is open
+  limits?: Limits;
   ready: boolean; // the saved bag is read
   setOpen: (open: boolean) => void;
   add: (product: Product, ml: number, units: number) => void;
@@ -21,6 +26,16 @@ type Cart = {
 /** Said of a size that has no stock number yet. */
 export const NOT_YET = "Cannot be ordered online yet";
 
+/** Why a size can never be sent, if so. */
+export const tooLarge = (size: { ml: number; units?: number }, limits?: Limits) =>
+  !limits ? "" : size.ml > limits.ml ? `Too large to send: at most ${limits.ml} ml` : (size.units ?? 1) > limits.bottles ? `Too many to send: at most ${limits.bottles} bottles` : "";
+
+/** What to say when there are too many bottles in the bag for one order. Each bottle in a pack counts. */
+export function overLimit({ selling, limits }: Pick<Cart, "selling" | "limits">, lines: { units?: number; qty: number }[]) {
+  const bottles = lines.reduce((n, l) => n + l.qty * (l.units ?? 1), 0);
+  return selling && limits && bottles > limits.bottles ? `One order can have at most ${limits.bottles} bottles, and your bag has ${bottles}. Each bottle in a pack counts. Please take some out.` : "";
+}
+
 const same = (l: CartLine, slug: string, ml: number, units = 1) => l.slug === slug && l.ml === ml && (l.units ?? 1) === units;
 
 const sizeOf = (product: Product | undefined, line: CartLine) => product?.sizes.find((s) => s.ml === line.ml && s.units === (line.units ?? 1));
@@ -29,19 +44,19 @@ const sizeOf = (product: Product | undefined, line: CartLine) => product?.sizes.
  * What a line is today: its product and size, and why it cannot be bought, if so. Undefined until the product is read.
  * A size without a stock number cannot be ordered. That is only said while checkout is open.
  */
-export function lineNow({ known, selling }: Pick<Cart, "known" | "selling">, line: CartLine) {
+export function lineNow({ known, selling, limits }: Pick<Cart, "known" | "selling" | "limits">, line: CartLine) {
   const product = known[line.slug];
   if (!product) return;
   const size = sizeOf(product, line);
-  const off = !size ? "This size is not for sale any more" : size.discontinued ? "Discontinued" : selling && size.stock === null ? NOT_YET : "";
+  const off = !size ? "This size is not for sale any more" : size.discontinued ? "Discontinued" : (selling && (tooLarge(size, limits) || (size.stock === null ? NOT_YET : ""))) || "";
   return { product, size, off };
 }
 
 /** How many items are in the bag, without those that are not for sale any more. */
-export const countOf = (bag: Pick<Cart, "lines" | "known" | "selling">) => bag.lines.reduce((n, l) => n + (lineNow(bag, l)?.off ? 0 : l.qty), 0);
+export const countOf = (bag: Pick<Cart, "lines" | "known" | "selling" | "limits">) => bag.lines.reduce((n, l) => n + (lineNow(bag, l)?.off ? 0 : l.qty), 0);
 
 /** The lines whose product is read, with what they are today. */
-export const linesNow = (bag: Pick<Cart, "lines" | "known" | "selling">) =>
+export const linesNow = (bag: Pick<Cart, "lines" | "known" | "selling" | "limits">) =>
   bag.lines.flatMap((line) => {
     const now = lineNow(bag, line);
     return now ? [{ ...line, ...now, stock: now.size ? maxQty(now.size) : 0 }] : [];
@@ -50,12 +65,15 @@ export const linesNow = (bag: Pick<Cart, "lines" | "known" | "selling">) =>
 /** Fit the bag to the current products, and say what had to change. A size that is not for sale any more stays, marked. */
 function reconcile(lines: CartLine[], products: Product[]) {
   const notices: string[] = [];
+  // What this customer's own order, not paid yet, keeps for them counts as still there for them.
+  const own = readPaying()?.lines ?? [];
   const next = lines.flatMap((line) => {
     const product = products.find((p) => p.slug === line.slug);
     const size = sizeOf(product, line);
     const label = `${product?.name ?? line.name ?? "A perfume"} (${sizeLabel(line)})`;
     if (!product) notices.push(`${label} is no longer available. We removed it from your bag.`);
     else if (!size || size.discontinued) return [{ ...line, name: product.name }];
+    else if (own.some((l) => same(l, line.slug, line.ml, line.units) && l.qty >= line.qty)) return [{ ...line, name: product.name }];
     else if (!canBuy(size)) notices.push(`${label} is out of stock. We removed it from your bag.`);
     else if (line.qty > maxQty(size)) {
       notices.push(`Only ${maxQty(size)} of ${label} left. We reduced the quantity from ${line.qty}.`);

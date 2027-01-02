@@ -1,10 +1,10 @@
-import { DEFAULTS } from "@perfume/shared/site";
+import { DEFAULTS, SHOP_ADDRESS } from "@perfume/shared/site";
 
 // What the shop says while Website settings in the operator panel are empty. Read the name and slogan with getSite().
 export const brand = {
   name: DEFAULTS.name,
   // The one address that search engines and shared links use, without / at the end.
-  address: "https://www.sporshiya.com",
+  address: SHOP_ADDRESS,
   tagline: DEFAULTS.tagline,
   description:
     "Oud, floral, woody and fresh perfumes for customers in the United Kingdom.",

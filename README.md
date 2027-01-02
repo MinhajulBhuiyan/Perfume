@@ -36,23 +36,52 @@ On Vercel, add the same values to each project's environment variables.
 - `/brands` all brands, `/brands/<name>` one brand
 - `/product/<name>` product page and cart, similar fragrances, recently viewed (kept in the visitor's browser only)
 - `/about`, `/contact` and the other information pages, when they are published
-- `/checkout` details, UK address, delivery and order summary, without an account. Not found while checkout is off
-- `/order/<secret key>` what was ordered and its status. The key is the only way in: never in search engines
+- `/checkout` details, UK address, billing address, delivery, total and the terms, without an account. Then to the payment page of Stripe. Not found while checkout is off
+- `/order/<secret key>` what was ordered, its status and the invoice. The key is the only way in: never in search engines
 
 The site is light only.
 
 ## Orders
-All rules are in the database: `supabase/migrations/0010_orders.sql`. It works out prices, delivery and totals, and checks stock again when an order is placed. The browser's total is only compared.
+All rules are in the database: `supabase/migrations/0010_orders.sql` and `0016_payment.sql`. It works out prices, delivery and totals, and checks stock again when an order is placed. The browser's total is only compared.
 
-- **Switch**: in the operator panel, under Checkout and delivery. Off by default. It opens only with an active delivery method and while the automatic cancellation runs
+- **Switch**: in the operator panel, under Checkout and delivery. Off by default. It opens only with an active delivery method, while the automatic cancellation runs, with Stripe set up, and with the legal name, address, contact email, finished invoice terms and published Terms and Returns pages. None of these can be emptied while it is on
 - **Stock**: an order reserves the bottles. They are given back when it is cancelled or refunded before it is sent. Shipped takes them off the stock. Returned asks if they go back in stock. Each step counts once
 - A size without a stock number cannot be ordered. Inventory lists those sizes under "No stock number"
 - **Unpaid orders** are cancelled after 60 minutes by a timer in the database (Supabase Cron, every 5 minutes)
 - **Limits** for unpaid orders: 2 at a time for one email or phone, 4 for one internet connection, 20 items in one order
-- The minutes, limits, postcodes without delivery (JE, GY, IM) and a VAT line are changed in the operator panel, under Rules
+- **Parcel limits**: bottles of at most 150 ml, and at most 8 bottles in one order (quantity x bottles in the pack). Changed under Business and invoices
+- The minutes, limits and postcodes without delivery (JE, GY, IM) are changed in the operator panel, under Rules
 - Orders and customers can only be read by the operator panel. Backups contain customer details: keep them private
 
-Card payment is not built yet. Keep checkout off in the real shop until it is.
+## Card payment (Stripe)
+The customer pays on Stripe's own page: card, Apple Pay or Google Pay. Card numbers never reach this shop.
+
+1. The store saves the order, keeps the bottles and opens the payment page (`apps/store/src/lib/payment.ts`). That page closes 10 minutes before the bottles are given back.
+2. Stripe sends a signed message to `/api/stripe` of the operator panel (`apps/admin/src/app/api/stripe/route.ts`). There is no login, but only a message with a valid signature counts. **Only this makes an order Paid**: not the thank-you page, not a button, not the public key of the database.
+3. In one step the order becomes Paid and gets its invoice. The same message twice does nothing the second time.
+4. Cancelled, expired or failed: the bottles are free again and the customer still has the bag.
+
+Refunds are made in the Stripe dashboard, and the order follows by itself. All the money back: Refunded. A part: the status stays, and the amount is shown on the order and the invoice. The sales on the Dashboard do not go down for a part.
+
+| Variable | `apps/store/.env.local` | `apps/admin/.env.local` | What |
+| --- | --- | --- | --- |
+| `STRIPE_SECRET_KEY` | yes | yes | starts with `sk_test_` |
+| `STRIPE_WEBHOOK_SECRET` | | yes | starts with `whsec_`, from the webhook |
+| `GMAIL_USER` | | yes | the Gmail address that sends the invoices |
+| `GMAIL_APP_PASSWORD` | | yes | an app password of that Google account |
+| `STRIPE_LIVE` | later | later | `yes`, only together with a real `sk_live_` key. Without it a real key is refused |
+
+On Vercel: the same names in the same two projects. Publish again after a change.
+
+**Webhook online**: in the Stripe dashboard, Developers, Webhooks, add `https://<address of the operator panel>/api/stripe` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`, `charge.refunded`, `refund.updated` and `refund.failed`. Copy its signing secret to `STRIPE_WEBHOOK_SECRET` of the admin project. Test mode and real mode each have their own webhook and secret. If Vercel asks for a login before the operator panel opens (Deployment Protection), Stripe cannot reach it.
+
+**Webhook on this computer**: `stripe login`, then `stripe listen --forward-to localhost:3001/api/stripe`. It shows a `whsec_` secret for `apps/admin/.env.local`; it is not the secret of the online webhook. Remember that localhost uses the same database as the online shop.
+
+## Invoices
+- Made by the database when the payment arrives, numbered INV-00001 and upwards without gaps. Everything on it is a copy of that moment: later changes of products or business details do not change it, and it cannot be edited or deleted
+- The PDF is drawn when somebody opens it (`packages/shared/src/invoice-pdf.ts`): by the customer on the order page or in the account, by the owner on the order
+- Business details, VAT and the short terms are in the operator panel, under Business and invoices. VAT is off by default
+- **Email**: the order confirmation with the PDF goes out with Gmail after the payment. If that fails the order stays Paid; the Orders page shows it, and the order has a button to send it again
 
 ## Dashboard
 In the operator panel. What each number means is in `supabase/migrations/0011_dashboard.sql`: a sale is an order that is Paid, Processing, Shipped or Delivered, on the day it was placed (UK time). Sales are without delivery, revenue is with delivery.
@@ -124,4 +153,4 @@ In the operator panel: Bulk edit, Import and export, Missing information and Cha
 - Colours, type scale and buttons: `apps/store/src/app/globals.css`; fonts: `apps/store/src/app/layout.tsx`. The ORVEL section keeps its own in `apps/store/src/components/orvel`
 - Original home page photo: `apps/store/public/images`, with its source in `apps/store/IMAGE_CREDITS.md`
 
-Not included: card payment, emails about orders, coupons, wishlist, reviews, loyalty points and a contact form.
+Not included: PayPal, Klarna, emails about the status of an order, coupons, wishlist, reviews, loyalty points and a contact form.

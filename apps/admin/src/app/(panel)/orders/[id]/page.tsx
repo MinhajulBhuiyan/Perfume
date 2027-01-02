@@ -6,6 +6,8 @@ import { money, sizeLabel } from "@perfume/shared";
 import { ukTime } from "@perfume/shared/orders";
 import { getOrder } from "@perfume/shared/server";
 import { requireSession } from "@/lib/session";
+import { InvoiceCard } from "@/components/invoice-card";
+import { OrderAttention } from "@/components/order-attention";
 import { OrderNotes } from "@/components/order-notes";
 import { OrderStatusButtons } from "@/components/order-status";
 import { StatusMark } from "@/components/status-mark";
@@ -14,6 +16,8 @@ export const metadata: Metadata = { title: "Order" };
 
 const WHO = { customer: "by the customer", owner: "by you", time: "automatically, not paid in time", payment: "by the payment" };
 const PLACE = { reserved: "Reserved on the shelf", sent: "Left the shelf", none: "Not held" };
+
+const Address = ({ lines }: { lines: string[] }) => <address className="mt-1 not-italic">{lines.filter(Boolean).map((line, i) => <span key={i} className="block">{line}</span>)}</address>;
 
 export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
   await requireSession();
@@ -33,8 +37,10 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
         Placed {ukTime(order.created_at)}.{order.pay_before && ` The bottles are kept until ${ukTime(order.pay_before)}. Then the order is cancelled automatically.`}
       </p>
 
+      {order.attention && <OrderAttention id={String(order.id)} text={order.attention} />}
+
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[2fr_1fr]">
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <section aria-labelledby="items" className="card overflow-x-auto">
             <h2 id="items" className="px-5 pt-5 font-semibold">Items</h2>
             <table className="mt-2 w-full text-left text-sm">
@@ -77,6 +83,13 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
                 <dt>Total</dt>
                 <dd>{money(order.total)}</dd>
               </div>
+              {order.paid_at && <div className="flex justify-between gap-4 pt-2"><dt>Paid</dt><dd className="text-right">{ukTime(order.paid_at)}<span className="block text-ink-soft">{order.payment_method}</span><span className="block break-all text-ink-soft">{order.payment_id}</span></dd></div>}
+              {!!order.refunded && (
+                <div className="flex justify-between gap-4 font-semibold">
+                  <dt>Refunded{order.refunded_at && ` on ${ukTime(order.refunded_at)}`}</dt>
+                  <dd>{money(-order.refunded)}</dd>
+                </div>
+              )}
               {order.vat_rate !== null && (
                 <div className="flex justify-between gap-4 text-ink-soft">
                   <dt>Includes VAT ({order.vat_rate}%)</dt>
@@ -89,18 +102,18 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
         </div>
 
         <div className="space-y-6">
-          <OrderStatusButtons id={String(order.id)} number={order.number} status={order.status} next={order.next} sent={order.items.some((i) => i.stock_state === "sent")} />
+          <OrderStatusButtons id={String(order.id)} number={order.number} status={order.status} next={order.next} />
+          {order.invoice && <InvoiceCard id={String(order.id)} invoice={{ ...order.invoice, email_at: order.invoice.email_at && ukTime(order.invoice.email_at) }} to={order.email} />}
           <section aria-labelledby="customer" className="card p-5 text-sm">
             <h2 id="customer" className="text-base font-semibold">Customer</h2>
             <p className="mt-2 font-medium">{order.name}</p>
             <p><a href={`mailto:${order.email}`} className="break-all underline">{order.email}</a></p>
             <p><a href={`tel:${order.phone}`} className="underline">{order.phone}</a></p>
             <h3 className="mt-4 font-semibold">Delivery address</h3>
-            <address className="mt-1 not-italic">
-              {[order.name, order.address1, order.address2, order.town, order.county, order.postcode].filter(Boolean).map((line, i) => (
-                <span key={i} className="block">{line}</span>
-              ))}
-            </address>
+            <Address lines={[order.name, order.address1, order.address2, order.town, order.county, order.postcode]} />
+            <h3 className="mt-4 font-semibold">Billing address</h3>
+            {order.billing ? <Address lines={[order.billing.name, order.billing.address1, order.billing.address2, order.billing.town, order.billing.county, order.billing.postcode]} /> : <p className="mt-1">The same</p>}
+            {order.terms_accepted_at && <p className="mt-4 text-ink-soft">Accepted the Terms and Returns policy on {ukTime(order.terms_accepted_at)}.</p>}
             <Link href={`/orders?customer=${order.customer_id}`} className="mt-4 inline-block underline">All orders of this customer</Link>
           </section>
           <section aria-labelledby="history" className="card p-5 text-sm">

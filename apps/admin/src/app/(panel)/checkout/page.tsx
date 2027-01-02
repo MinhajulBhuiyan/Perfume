@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { payMode } from "@perfume/shared/payments";
 import { getCheckoutState } from "@perfume/shared/server";
 import { ukTime } from "@perfume/shared/orders";
+import { mailReady } from "@/lib/mailer";
 import { requireSession } from "@/lib/session";
 import { AccountsSwitch } from "@/components/accounts-switch";
 import { CheckoutSwitch } from "@/components/checkout-switch";
@@ -23,11 +25,11 @@ export default async function CheckoutPage() {
       </>
     );
 
-  const rules = { hold_minutes: String(state.hold_minutes), max_unpaid: String(state.max_unpaid), max_items: String(state.max_items), not_delivered: state.not_delivered.join(", "), vat_rate: String(state.vat_rate ?? "") };
+  const rules = { hold_minutes: String(state.hold_minutes), max_unpaid: String(state.max_unpaid), max_items: String(state.max_items), not_delivered: state.not_delivered.join(", ") };
   return (
     <div className="max-w-3xl space-y-6">
       <h1 className="text-2xl font-semibold">Checkout and delivery</h1>
-      <CheckoutSwitch open={state.checkout_open} running={state.running} lastRun={state.last_cancel_run && ukTime(state.last_cancel_run)} forSale={state.for_sale} uncounted={state.uncounted} ready={state.methods.some((m) => m.active)} />
+      <CheckoutSwitch open={state.checkout_open} running={state.running} lastRun={state.last_cancel_run && ukTime(state.last_cancel_run)} forSale={state.for_sale} uncounted={state.uncounted} ready={state.methods.some((m) => m.active)} tooLarge={state.too_large ?? 0} missing={state.missing} pay={payMode()} messages={!!process.env.STRIPE_WEBHOOK_SECRET} mail={mailReady()} />
       <DeliveryMethods methods={state.methods} />
       <section aria-labelledby="rules" className="card p-5">
         <h2 id="rules" className="font-semibold">Rules</h2>

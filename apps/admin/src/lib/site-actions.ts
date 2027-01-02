@@ -2,7 +2,7 @@
 // Every action here checks the session itself: they can be called without using the pages.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { findPicks, ListError, removeBanner, saveBanner, saveBusiness, saveHome, savePage, switchBanner, type Picked } from "@perfume/shared/server";
+import { findPicks, ListError, removeBanner, saveBanner, saveBusiness, saveBusinessForm, saveHome, savePage, switchBanner, type Picked } from "@perfume/shared/server";
 import { isPage, type Errors, type Featured } from "@perfume/shared/site";
 import { requireSession } from "./session";
 
@@ -27,6 +27,12 @@ async function change(what: () => Promise<Errors | undefined | void>): Promise<E
 export async function saveWebsite(values: Typed) {
   await requireSession();
   return change(() => saveBusiness(typed(values)));
+}
+
+/** The page "Business and invoices". */
+export async function saveBusinessPage(values: Typed) {
+  await requireSession();
+  return change(() => saveBusinessForm(typed(values)));
 }
 
 export async function saveHomePage(values: Typed, featured?: Featured) {
