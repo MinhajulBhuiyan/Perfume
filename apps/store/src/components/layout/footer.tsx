@@ -30,7 +30,7 @@ export function Footer({ selling, site }: { selling: boolean; site: Site & { nam
             {contact.length > 0 && <ul aria-label="Contact" className="mt-6 space-y-2">{contact.map(({ label, value }) => <li key={label}><span className="sr-only">{label}: </span>{value}</li>)}</ul>}
             {social.length > 0 && <ul aria-label="Social media" className="mt-6 flex flex-wrap gap-x-5 gap-y-2">{social.map((link) => <li key={link.key}>{link}</li>)}</ul>}
           </div>
-          {column("Shop", [{ href: "/shop", title: "All perfumes" }, { href: "/brands", title: "Brands" }])}
+          {column("More of the shop", [{ href: "/shop", title: "All perfumes" }, { href: "/brands", title: "Brands" }])}
           {column("About us", info(true))}
           {column("Help", info(false))}
           <p>{selling ? <>Visa · Mastercard · Amex<br />Apple Pay · Google Pay</> : "Online checkout is not open yet."}</p>

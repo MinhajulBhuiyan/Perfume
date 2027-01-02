@@ -3,11 +3,12 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Details } from "@perfume/shared/server";
 import { categoryLabel, isRemote, photoText, shortName, sizeLabel, type Product } from "@/data/products";
-import { findProducts, getBrands, getProduct, getRelated } from "@/lib/catalog";
+import { findProducts, getBrands, getCheckout, getProduct, getRelated, getSite } from "@/lib/catalog";
 import { extra, main } from "@/lib/parts";
 import { pageMeta, productData, productDescription } from "@/lib/seo";
 import { CompareButton } from "@/components/compare/compare-button";
 import { BuyBox } from "@/components/product/buy-box";
+import { DeliveryBox } from "@/components/product/delivery-box";
 import { Gallery } from "@/components/product/gallery";
 import { Photo } from "@/components/product/photo";
 import { PickedPicture } from "@/components/product/picked-picture";
@@ -80,8 +81,8 @@ function groups(product: Product, d: Details): [title: string, facts: Fact[]][] 
 
 function Facts({ facts }: { facts: Fact[] }) {
   return facts.map(([label, value]) => (
-    <div key={label} className="grid grid-cols-[8.5rem_1fr] gap-4 border-b py-5 last:border-b-0">
-      <dt className="eyebrow pt-0.5">{label}</dt>
+    <div key={label} className="grid grid-cols-[8.5rem_1fr] gap-4 border-b py-3">
+      <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0 break-words whitespace-pre-line">{value}</dd>
     </div>
   ));
@@ -91,7 +92,7 @@ function Facts({ facts }: { facts: Fact[] }) {
 function Fold({ title, open, children }: { title: string; open?: boolean; children: React.ReactNode }) {
   return (
     <details open={open} className="group border-b">
-      <summary className="type-label flex min-h-14 cursor-pointer list-none items-center justify-between">
+      <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between font-semibold">
         {title}
         <span aria-hidden className="type-body group-open:rotate-45">+</span>
       </summary>
@@ -106,10 +107,12 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
   const { product, details } = found;
 
   // Similar ones share its family or notes. Then four more: recommended ones first, then the same brand, then others.
-  const [brands, similar, others] = await Promise.all([
+  const [brands, similar, others, checkout, site] = await Promise.all([
     extra("product page, link to the brand", getBrands()),
     extra("product page, similar fragrances", findProducts({ exclude: product.slug, like: product.slug, sort: "newest", perPage: 8 })),
     extra("product page, you may also like", getRelated(product.slug, product.brand)),
+    extra("product page, how it can be sent", getCheckout()),
+    getSite(),
   ]);
   const alike = similar?.products.slice(0, 4) ?? [];
   const related = (others ?? []).filter((p) => !alike.some((s) => s.slug === p.slug)).slice(0, 4);
@@ -118,11 +121,10 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
   const data = productData(product, details);
 
   const facts = filled([
-    ["Type", details.type],
+    ["Top notes", product.notes.top.join(", ")],
+    ["Heart notes", product.notes.heart.join(", ")],
+    ["Base notes", product.notes.base.join(", ")],
     ["Family", [product.family, product.secondFamily].filter(Boolean).join(", ")],
-    ["Top", product.notes.top.join(", ")],
-    ["Heart", product.notes.heart.join(", ")],
-    ["Base", product.notes.base.join(", ")],
     ["For", product.categories.map(categoryLabel).join(", ")],
     ["Collection", details.collections.join(", ")],
   ]);
@@ -140,53 +142,80 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
     ] as const
   ).filter(([, key]) => details[key] || details.rich[key]); // one with only a picture has no words
 
-  return (
-    <div>
-      {data && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />}
-      <PickedPicture key={`pictures-${product.slug}`}>
-        <div className="shell grid gap-10 py-6 md:grid-cols-[1.15fr_1fr] lg:gap-20">
-          <Gallery product={product} />
-          <div className="min-w-0 md:py-8">
-            <nav aria-label="Breadcrumb" className="type-label mb-6 text-muted-foreground">
-              <Link href="/shop" className="link">Shop</Link>
-              {product.brand && <> / {brandPage ? <Link href={`/brands/${details.brand_slug}`} className="link">{product.brand}</Link> : product.brand}</>}
-            </nav>
-            <h1 className="type-h2">{shortName(product)}</h1>
-            {product.line && <p className="type-h3 mt-2">{product.line}</p>}
-            <div className="mt-6">
-              <BuyBox product={product} sticky />
-              <CompareButton product={product} className="mt-3" />
-            </div>
-            {product.description && <p className="mt-8 max-w-md whitespace-pre-line text-muted-foreground">{product.description}</p>}
-            {details.highlights.length > 0 && (
-              <ul className="mt-6 list-disc space-y-1 pl-5">
-                {details.highlights.map((h, i) => <li key={i}>{h}</li>)}
-              </ul>
-            )}
-            {details.video_url && <a href={details.video_url} target="_blank" rel="noopener noreferrer" className="link type-label mt-6 inline-block">Watch the video</a>}
+  const sheets = groups(product, details);
+  const words = !!product.description || details.highlights.length > 0 || !!details.video_url || !!product.howToWear || stories.length > 0;
+  const table = facts.length > 0 || sheets.length > 0;
+  const brandName = product.brand && (brandPage ? <Link href={`/brands/${details.brand_slug}`} className="link">{product.brand}</Link> : product.brand);
 
-            {facts.length > 0 && <dl className="mt-8 border-y"><Facts facts={facts} /></dl>}
-            {groups(product, details).map(([title, list]) => (
-              <Fold key={title} title={title} open>
-                <dl className="border-t"><Facts facts={list} /></dl>
-              </Fold>
-            ))}
-            {product.howToWear && (
-              <Fold title="How to wear it">
-                <RichText text={product.howToWear} className="type-small pb-5 text-muted-foreground" />
-              </Fold>
-            )}
-            {stories.map(([title, key]) => (
-              <Fold key={key} title={title}>
-                <RichText text={details[key]} doc={details.rich[key]} className="type-small pb-5 text-muted-foreground" />
-              </Fold>
-            ))}
+  return (
+    <div className="pt-4 pb-10 md:pt-6 md:pb-14">
+      {data && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />}
+      <div className="shell">
+        <nav aria-label="Breadcrumb" className="type-small mb-4 text-muted-foreground md:mb-6">
+          <Link href="/shop" className="link">Shop</Link>{product.brand && <> / {brandName}</>}
+        </nav>
+        <PickedPicture key={`pictures-${product.slug}`}>
+          <div className="grid gap-6 md:grid-cols-2 md:gap-10 lg:gap-16">
+            <Gallery product={product} />
+            <div className="min-w-0 max-w-xl">
+              {product.brand && <p className="text-base font-semibold tracking-[0.1em] break-words uppercase">{brandName}</p>}
+              <h1 className="type-h1 mt-1 break-words">{shortName(product)}</h1>
+              {product.line && <p className="mt-2">{product.line}</p>}
+              {details.type && <p className="mt-2 text-muted-foreground">{details.type}</p>}
+              <div className="mt-5">
+                <BuyBox product={product} />
+                <CompareButton product={product} className="mt-2" />
+              </div>
+              <DeliveryBox methods={checkout?.open ? checkout.methods : []} pages={site.pages} />
+            </div>
           </div>
-        </div>
-      </PickedPicture>
+        </PickedPicture>
+
+        {(words || table) && (
+          <div className={`mt-10 grid gap-10 border-t pt-8 md:mt-14 md:pt-10 lg:gap-16 ${words && table ? "md:grid-cols-2" : "[&>section]:max-w-3xl"}`}>
+            {words && (
+              <section aria-labelledby="description" className="min-w-0">
+                <h2 id="description" className="type-section">Description</h2>
+                {product.description && <p className="mt-4 whitespace-pre-line">{product.description}</p>}
+                {details.highlights.length > 0 && (
+                  <ul className="mt-4 list-disc space-y-1 pl-5">
+                    {details.highlights.map((h, i) => <li key={i}>{h}</li>)}
+                  </ul>
+                )}
+                {details.video_url && <a href={details.video_url} target="_blank" rel="noopener noreferrer" className="type-label mt-4 inline-block underline underline-offset-4">Watch the video</a>}
+                {(product.howToWear || stories.length > 0) && (
+                  <div className="mt-6 border-t">
+                    {product.howToWear && (
+                      <Fold title="How to wear it">
+                        <RichText text={product.howToWear} className="pb-5 text-muted-foreground" />
+                      </Fold>
+                    )}
+                    {stories.map(([title, key]) => (
+                      <Fold key={key} title={title}>
+                        <RichText text={details[key]} doc={details.rich[key]} className="pb-5 text-muted-foreground" />
+                      </Fold>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+            {table && (
+              <section aria-labelledby="details" className="min-w-0">
+                <h2 id="details" className="type-section">{product.notes.top.length + product.notes.heart.length + product.notes.base.length ? "Notes and details" : "Details"}</h2>
+                {facts.length > 0 && <dl className="mt-2"><Facts facts={facts} /></dl>}
+                {sheets.map(([title, list]) => (
+                  <Fold key={title} title={title} open>
+                    <dl className="border-t [&>:last-child]:border-b-0"><Facts facts={list} /></dl>
+                  </Fold>
+                ))}
+              </section>
+            )}
+          </div>
+        )}
+      </div>
 
       {details.story_images.length > 0 && (
-        <ul className="shell grid grid-cols-2 gap-4 pt-10 md:grid-cols-3" aria-label={`More pictures of ${product.name}`}>
+        <ul className="shell mt-10 grid grid-cols-2 gap-3 md:mt-14 md:grid-cols-3 md:gap-5" aria-label={`More pictures of ${product.name}`}>
           {details.story_images.map((src, i) => <li key={i}><Photo src={src} alt={photoText(product, `${i + 1} of ${details.story_images.length} about it`)} sizes="(min-width: 768px) 33vw, 50vw" className="aspect-square" /></li>)}
         </ul>
       )}

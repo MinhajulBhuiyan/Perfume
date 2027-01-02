@@ -25,7 +25,7 @@ export function ProductCard({ product }: { product: Product }) {
         <span className="link mt-1 line-clamp-2 min-h-[2.7em] text-[0.9375rem] leading-[1.35] font-semibold md:text-base">{shortName(product)}</span>
         <span className="mt-1 block text-[0.8125rem] text-muted-foreground">{one && size ? sizeLabel(size) : `${product.sizes.length} sizes`}</span>
         <span className="mt-1 block text-base font-semibold md:text-lg">{size && <>{!one && "From "}<Price price={size.price} was={size.was} /></>}</span>
-        <span className="mt-0.5 mb-2 block min-h-5 text-[0.8125rem] leading-5 font-medium">{notes.map((n, i) => <span key={i}>{i > 0 && " · "}{n}</span>)}</span>
+        <span className="mt-0.5 mb-2 block min-h-5 text-xs leading-5 md:text-[0.8125rem] font-medium">{notes.map((n, i) => <span key={i}>{i > 0 && " · "}{n}</span>)}</span>
       </Link>
       {!one || !size ? (
         <Link href={href} className="btn btn-solid w-full !px-2">Choose size</Link>

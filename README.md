@@ -32,6 +32,7 @@ On Vercel, add the same values to each project's environment variables.
 
 ## Store screens
 - `/` home
+- `/new`, `/gifting`, `/sale` the newest perfumes, gift sets and what is on sale. Brands, Gifting, Sale and the shop share one list: `apps/store/src/components/shop/listing.tsx`
 - `/shop` search (name, brand, country, region, family, notes, description), filters, sorting. A filter without products is hidden
 - `/brands` all brands, `/brands/<name>` one brand
 - `/product/<name>` product page and cart, similar fragrances, recently viewed (kept in the visitor's browser only)
@@ -117,6 +118,7 @@ In the operator panel: Website settings, Home page, Banners and Information page
 - **Website settings**: name, slogan, contact details and social media. What is empty is not shown. The name in the emails of accounts is not changed by this: it is in Supabase
 - **Offer bar and trust strip**: both off until they are turned on, on every page of the shop. They need `supabase/migrations/0017_shop_front.sql`; without it the shop leaves them out and the panel says so
 - **Home page**: the three tabs (New in, Offers, Best sellers), the round pictures, two adverts and two headings. A tab without a choice fills itself; what it then shows is said in the panel. A section without anything in it is not in the shop. Offers and Best sellers fill themselves only after `supabase/migrations/0017_shop_front.sql`
+- **Gifting and Sale**: pages of the shop that are in the menu only while there are such products. Gifting: what has the product type Gift Set (any type with the word gift). Sale: what has a sale price; that needs `supabase/migrations/0017_shop_front.sql`. Sale prices are entered on the page of the product, in Bulk edit, or in the spreadsheet ("New sale price"; none ends the sale)
 - **Banners**: the big pictures at the top of the home page. Off until they are turned on. All that are on and in their days are shown, at most six, in the owner's order. Both days are included, in UK time. They do not move by themselves. The panel needs `supabase/migrations/0017_shop_front.sql`
 - **Information pages**: `/about`, `/contact`, `/delivery`, `/returns`, `/faq`, `/privacy` and `/terms`. All start as a draft with [blanks]. The database refuses to publish a page with a blank, and the public key cannot read a draft. Only published pages are in the footer and in `/sitemap.xml`
 - **Texts are never code**: links must start with `/`, `https://`, `http://` or `mailto:`, and the shop checks everything again when it reads it

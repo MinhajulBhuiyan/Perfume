@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Minus, Plus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ProductPhoto } from "@/components/product/photo";
 import { Price } from "@/components/product/price";
+import { Quantity } from "@/components/quantity";
 import { BACKORDER, inStock, money, packName, shortName, sizeLabel } from "@/data/products";
 import { linesNow, overLimit, useCart } from "@/lib/cart";
 
@@ -62,15 +62,7 @@ export function CartDrawer() {
                     {i.off && <p className="type-small mt-1 font-semibold">{i.off}. It is not in the total.</p>}
                     {i.size && !i.off && !inStock(i.size) && <p className="type-small mt-1 text-muted-foreground">{BACKORDER}.</p>}
                     <div className="mt-3 flex items-center">
-                      {!i.off && <>
-                      <button type="button" className="icon-btn !size-9 border sm:!size-11" aria-label={`Remove one ${i.product.name}`} onClick={() => setQty(i, i.qty - 1)}>
-                        <Minus className="size-3.5" />
-                      </button>
-                      <span className="type-small w-8 text-center">{i.qty}</span>
-                      <button type="button" disabled={i.qty >= i.stock} className="icon-btn !size-9 border disabled:cursor-default disabled:opacity-40 sm:!size-11" aria-label={`Add one ${i.product.name}`} onClick={() => setQty(i, i.qty + 1)}>
-                        <Plus className="size-3.5" />
-                      </button>
-                      </>}
+                      {!i.off && <Quantity small least={0} most={i.stock} qty={i.qty} name={i.product.name} onChange={(n) => setQty(i, n)} />}
                       <button type="button" className="link type-label ml-auto shrink-0 cursor-pointer text-muted-foreground" onClick={() => setQty(i, 0)}>
                         Remove
                       </button>
