@@ -62,7 +62,7 @@ export const BUSINESS_FORM: SiteSection[] = [
   },
   {
     title: "Parcel limits",
-    about: "A bag that is over a limit cannot be ordered. The customer sees why.",
+    about: "A bag that is over a limit cannot be ordered. The customer sees why. A product that is over a limit by itself says “Too large to send” in the shop, also while checkout is off.",
     fields: [
       { key: "max_ml", label: "Largest bottle in ml", kind: "text", max: 5 },
       { key: "max_bottles", label: "Most bottles in one order", kind: "text", max: 5, hint: "quantity times the bottles in a pack: 2 packs of 3 are 6 bottles" },
