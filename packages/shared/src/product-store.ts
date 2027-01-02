@@ -103,6 +103,7 @@ export async function findStock({ q = "", brand = "", level = "", page = 1, perP
   if (brand) request = request.eq("brand", brand);
   if (level === "low" || level === "out") request = request.eq("level", level);
   if (level === "both") request = request.in("level", ["low", "out"]);
+  if (level === "none") request = request.is("stock", null).eq("discontinued", false);
   const { data, count, error, status } = await request.order("name").order("ml").order("units").order("id").range((page - 1) * perPage, page * perPage - 1);
   if (status !== 416) check(error); // a page past the end is simply empty
   return { rows: ((data ?? []) as Row[]).map(({ product_id, ...r }) => ({ ...r, id: String(r.id), productId: product_id })), total: count ?? 0 };

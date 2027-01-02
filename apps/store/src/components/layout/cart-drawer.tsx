@@ -7,16 +7,13 @@ import { Minus, Plus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ProductPhoto } from "@/components/product/photo";
 import { Price } from "@/components/product/price";
-import { BACKORDER, inStock, maxQty, money, packName, shortName, sizeLabel } from "@/data/products";
-import { lineNow, useCart } from "@/lib/cart";
+import { BACKORDER, inStock, money, packName, shortName, sizeLabel } from "@/data/products";
+import { linesNow, useCart } from "@/lib/cart";
 
 export function CartDrawer() {
-  const { lines, notices, open, known, setOpen, setQty, dismiss } = useCart();
+  const { lines, notices, open, known, selling, setOpen, setQty, dismiss } = useCart();
   const [note, setNote] = useState(false);
-  const items = lines.flatMap((line) => {
-    const now = lineNow(known, line);
-    return now ? [{ ...line, ...now, stock: now.size ? maxQty(now.size) : 0 }] : [];
-  });
+  const items = linesNow({ lines, known, selling });
   // What is not for sale any more is shown, but not counted.
   const live = items.filter((i) => !i.off);
   const count = live.reduce((n, i) => n + i.qty, 0);
@@ -98,12 +95,20 @@ export function CartDrawer() {
               <span>Subtotal</span>
               <span>{money(total)}</span>
             </div>
-            <button type="button" className="btn btn-solid w-full" onClick={() => setNote(true)}>
-              Checkout
-            </button>
-            <p className="type-small mt-3 text-center text-muted-foreground" role="status">
-              {note ? "Online checkout is not open yet. No payment has been taken." : "Online checkout is not open yet."}
-            </p>
+            {selling ? (
+              <Link href="/checkout" onClick={() => setOpen(false)} className="btn btn-solid w-full">
+                Checkout
+              </Link>
+            ) : (
+              <>
+                <button type="button" className="btn btn-solid w-full" onClick={() => setNote(true)}>
+                  Checkout
+                </button>
+                <p className="type-small mt-3 text-center text-muted-foreground" role="status">
+                  {note ? "Online checkout is not open yet. No payment has been taken." : "Online checkout is not open yet."}
+                </p>
+              </>
+            )}
           </div>
         )}
       </SheetContent>

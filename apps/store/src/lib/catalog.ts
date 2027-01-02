@@ -17,6 +17,7 @@ const shopBrands = remember("brands", shop.shopBrands);
 const shopPlace = remember("place", shop.shopPlace);
 const shopClose = remember("close", shop.shopClose);
 const shopSuggest = remember("suggest", shop.shopSuggest);
+const shopCheckout = remember("checkout", shop.shopCheckout);
 
 export async function findProducts(query: ShopQuery) {
   await connection();
@@ -67,6 +68,12 @@ export async function getRelated(slug: string, brand: string) {
   const own = brand ? index.filter((e) => e.brand === brand) : [];
   const order = [own.filter((e) => e.recommended), index.filter((e) => e.recommended), own, index].flatMap((list) => list.slice(0, 8));
   return (await read([[...new Set(order)].slice(0, 8)]))[0];
+}
+
+/** Is checkout open? The database checks it again when an order is placed. */
+export async function getCheckout() {
+  await connection();
+  return shopCheckout();
 }
 
 export async function getFacets(filters: ShopFilters) {

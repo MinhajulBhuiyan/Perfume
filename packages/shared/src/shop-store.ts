@@ -1,6 +1,7 @@
 // What the shop reads from Supabase, with the public key. Filters, prices and what is for sale are decided in the
 // database (supabase/migrations/0008_client_wishes.sql). SKU, cost, supplier and stock limits cannot be read with this key.
 // Everything here throws when the database cannot be reached.
+import type { Checkout, OrderInput, Placed, SeenOrder } from "./orders.ts";
 import type { Product } from "./products.ts";
 import type { RichDoc } from "./rich.ts";
 import { failed, fromRow, readRows, shopClient as db, type Row } from "./supabase.ts";
@@ -215,4 +216,26 @@ export async function shopPlace(list: "regions" | "countries", name: string): Pr
   const { data, error } = await db().from(list).select("name, image, description, cultural_description").eq("name", name).maybeSingle();
   if (error) throw failed(error);
   return data ? { name: data.name, image: data.image, description: data.description, culture: data.cultural_description } : undefined;
+}
+
+/** Is checkout open, and how can an order be delivered? */
+export async function shopCheckout(): Promise<Checkout> {
+  const { data, error } = await db().rpc("shop_checkout");
+  if (error?.code === "PGRST202") return { open: false }; // the database has no orders yet: 0010 did not run
+  if (error) throw failed(error);
+  return data as Checkout;
+}
+
+/** Places an order. The database looks up every price and the stock. The same attempt sent twice is one order. */
+export async function shopPlaceOrder(order: OrderInput & { visitor: string }): Promise<Placed> {
+  const { data, error } = await db().rpc("place_order", { o: order });
+  if (error) throw failed(error);
+  return data as Placed;
+}
+
+/** One order, for who has its link. */
+export async function shopOrder(key: string): Promise<SeenOrder | null> {
+  const { data, error } = await db().rpc("order_seen", { the_key: key });
+  if (error) throw failed(error);
+  return data as SeenOrder | null;
 }

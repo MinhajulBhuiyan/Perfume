@@ -1,20 +1,26 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { MotionConfig } from "motion/react";
 import { CatalogProvider } from "@/components/catalog";
 import { productsNow } from "@/lib/actions";
 import { useCart } from "@/lib/cart";
 
-type Props = { children: React.ReactNode; brands: number; categories: string[]; total: number };
+type Props = { children: React.ReactNode; brands: number; categories: string[]; total: number; selling: boolean };
 
 export function Providers({ children, ...catalog }: Props) {
+  const { selling } = catalog;
   const open = useCart((s) => s.open);
+  const quiet = usePathname() === "/checkout"; // says itself what changed in the bag
   const slugs = useCart((s) => [...new Set(s.lines.map((l) => l.slug))].sort().join(" "));
 
   useEffect(() => {
     useCart.persist.rehydrate();
   }, []);
+  useEffect(() => {
+    useCart.setState({ selling });
+  }, [selling]);
 
   // Read today's prices and stock again when the bag changes or opens, when the customer comes back to the tab,
   // and now and then while the bag is open.
@@ -23,7 +29,7 @@ export function Providers({ children, ...catalog }: Props) {
     const read = () => {
       if (!slugs) return;
       productsNow(slugs.split(" "))
-        .then((products) => current && useCart.getState().sync(products))
+        .then((products) => current && useCart.getState().sync(products, quiet))
         .catch(() => {});
     };
     read();
@@ -35,7 +41,7 @@ export function Providers({ children, ...catalog }: Props) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", back);
     };
-  }, [slugs, open]);
+  }, [slugs, open, quiet]);
 
   return (
     <CatalogProvider {...catalog}>

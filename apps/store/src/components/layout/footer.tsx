@@ -3,7 +3,7 @@ import { MessageCircle } from "lucide-react";
 import { brand } from "@/config/brand";
 import { categoryLabel } from "@/data/products";
 
-export function Footer({ brands, categories }: { brands: number; categories: string[] }) {
+export function Footer({ brands, categories, selling }: { brands: number; categories: string[]; selling: boolean }) {
   return (
     <>
       <footer className="border-t pt-16 pb-24 md:pt-24">
@@ -11,7 +11,7 @@ export function Footer({ brands, categories }: { brands: number; categories: str
           <div>
             <p className="type-h3">{brand.tagline}.</p>
             <p className="type-small mt-4 max-w-sm text-muted-foreground">
-              {brands ? `Perfumes from ${brands} brands. ` : ""}Online checkout is not open yet.
+              {brands ? `Perfumes from ${brands} brands. ` : ""}{!selling && "Online checkout is not open yet."}
             </p>
           </div>
           <nav aria-label="Shop">

@@ -111,6 +111,7 @@ export function StockTable({ rows, total, pages, filters, brands }: { rows: Stoc
           <option value="both">Low or out of stock</option>
           <option value="low">Low</option>
           <option value="out">Out of stock</option>
+          <option value="none">No stock number</option>
         </select>
         <button type="submit" className="btn-line">
           Search
