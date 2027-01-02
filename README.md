@@ -92,6 +92,17 @@ In the operator panel: Website settings, Home page, Banners and Information page
 - **Texts are never code**: links must start with `/`, `https://`, `http://` or `mailto:`, and the shop checks everything again when it reads it
 - **Pictures** of the whole panel are made smaller in the browser and sent to the panel, which reads the file itself before it keeps it: a real JPG, PNG or WebP, at most 4 MB, and large enough for its place (`packages/shared/src/picture.ts`). A replaced picture stays in the storage
 
+## Many products at once
+In the operator panel: Bulk edit, Import and export, Missing information and Change history. They need `supabase/migrations/0015_bulk.sql`. Without it the panel says so, and everything else works as before.
+
+- **Fields and rules**: `packages/shared/src/bulk.ts`, with the same checks as the product form. Rows are matched by product ID and size ID. A name that is not in its list is a mistake, never a new item
+- **Spreadsheet**: one row for each size, at most 5000 rows and 4 MB. An empty cell changes nothing. "Stock now" and "Price now" are only to read. The cost price, supplier and SKU are never in it
+- **Before saving**: the panel shows every change. A row with a mistake is left out as a whole. A price that changes by more than 30% must be agreed to (`BIG_CHANGE`). If anything changed since the preview, nothing is saved
+- **Saving** is one step in the database, all or nothing, and it may take up to 40 seconds instead of the usual 8
+- **Undo** puts a value back only when it is still what the change made of it, and never takes away stock that is kept for an order. Orders keep their own names and prices
+- **Gender** is the shop's category For Him, For Her or Unisex. Other categories, such as Mini, stay
+- **Stock history**: the database writes every change of a stock number itself, whoever makes it. Nobody can edit it. It starts on the day that 0015 runs
+
 ## Google
 - **Switch**: in the operator panel, under Checkout and delivery. Off by default: every page then asks search engines not to show it. Accounts, checkout, orders, the comparison and the operator panel are never shown, whatever the switch says
 - **Title and description**: in the form of a product and of a brand. When they are empty, they are made from the real data: `apps/store/src/lib/seo.ts`
@@ -103,7 +114,7 @@ In the operator panel: Website settings, Home page, Banners and Information page
 ## What to change
 - Delivery methods and prices: in the operator panel, under Checkout and delivery
 - Products: in the operator panel
-- Stock: in the operator panel, under Inventory. Empty means in stock, not counted, and cannot be ordered online. For a pack, count packs
+- Stock: in the operator panel, under Inventory, or under Bulk edit for many at once. Empty means in stock, not counted, and cannot be ordered online. For a pack, count packs
 - Fields of the product form: `packages/shared/src/product-fields.ts`. `internal: true` shows "Only in the admin"
 - Brands, regions, countries, cities, families, notes, product types and collections: in the operator panel. A renamed or merged name is remembered, so the import does not bring it back
 - Active / inactive: an inactive brand hides its page and its products at once, also online. An inactive region, country or city hides only its name and filter

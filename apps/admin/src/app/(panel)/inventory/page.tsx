@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { adminCatalog, findStock } from "@perfume/shared/server";
 import { requireSession } from "@/lib/session";
 import { StockTable } from "@/components/stock-table";
@@ -18,7 +19,10 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Inventory</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Inventory</h1>
+        <Link href="/inventory/history" className="btn-line">Stock history</Link>
+      </div>
       <p className="mt-2 text-sm text-ink-soft">Empty means in stock, not counted: it cannot be ordered online. 0 means out of stock. For a pack, count packs, not bottles.</p>
       {found ? (
         <StockTable rows={found[0].rows} total={found[0].total} pages={Math.max(1, Math.ceil(found[0].total / PER_PAGE))} filters={filters} brands={found[1].brands} />

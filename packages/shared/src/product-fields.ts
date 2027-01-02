@@ -243,7 +243,7 @@ export const changesOf = (now: Values, before: Values): Values => Object.fromEnt
 const isLink = (v: string) => v.length <= 500 && /^https:\/\/[^\s"'<>]+$/.test(v) && URL.canParse(v);
 
 /** Checks one value and gives what the database stores. Throws the message for the form. */
-function parseField(f: ProductField, v: unknown): unknown {
+export function parseField(f: ProductField, v: unknown): unknown {
   if (f.kind === "check") return v === true;
   if (isList(f)) {
     const items = [...new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : [])];

@@ -8,6 +8,7 @@
     "./accounts": "./src/accounts.ts",
     "./account-auth": "./src/account-auth.ts",
     "./product-fields": "./src/product-fields.ts",
+    "./bulk": "./src/bulk.ts",
     "./lists": "./src/lists.ts",
     "./rich": "./src/rich.ts",
     "./site": "./src/site.ts",

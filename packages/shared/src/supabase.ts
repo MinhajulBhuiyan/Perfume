@@ -83,6 +83,8 @@ export const failed = (error: { code?: string; message: string }) => {
 const gone = () => new Error("This product is no longer in the database.");
 
 export const adminClient = client("SUPABASE_SECRET_KEY", 10000);
+/** For one large save. Longer than the database itself allows it to take (0015_bulk.sql), so the answer is never missed. */
+export const slowClient = client("SUPABASE_SECRET_KEY", 50000);
 export const shopClient = client("SUPABASE_PUBLISHABLE_KEY", 8000);
 
 /** For the operator panel: every product, with the secret key. The shop reads through ./shop-store.ts. */

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LISTS } from "@perfume/shared/lists";
 
-const items = [["/dashboard", "Dashboard"], ["/", "Products"], ["/inventory", "Inventory"], ["/orders", "Orders"], ["/customers", "Customers"], ["/checkout", "Checkout and delivery"], ["/website", "Website settings"], ["/home", "Home page"], ["/banners", "Banners"], ["/pages", "Information pages"], ...Object.entries(LISTS).map(([list, { title }]) => [`/lists/${list}`, title])];
+const items = [["/dashboard", "Dashboard"], ["/", "Products"], ["/inventory", "Inventory"], ["/bulk", "Bulk edit"], ["/import", "Import and export"], ["/missing", "Missing information"], ["/changes", "Change history"], ["/orders", "Orders"], ["/customers", "Customers"], ["/checkout", "Checkout and delivery"], ["/website", "Website settings"], ["/home", "Home page"], ["/banners", "Banners"], ["/pages", "Information pages"], ...Object.entries(LISTS).map(([list, { title }]) => [`/lists/${list}`, title])];
 
 export function Menu() {
   const path = usePathname();

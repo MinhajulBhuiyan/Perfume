@@ -8,15 +8,15 @@ import {
 } from "./site.ts";
 import { adminClient as db, photoBucket } from "./supabase.ts";
 
-/** The database does not have these tables yet: 0014 did not run. */
+/** The database does not have these tables yet: their migration file did not run. */
 export class NotReady extends ListError {
   constructor() {
     super("The database is not ready for this part yet.");
   }
 }
 type Problem = { code?: string; message: string } | null;
-const checked = (error: Problem) => {
-  if (error?.code === "PGRST205" || error?.code === "42P01") throw new NotReady();
+export const checked = (error: Problem) => {
+  if (["PGRST202", "PGRST205", "42P01"].includes(error?.code ?? "")) throw new NotReady();
   check(error);
 };
 
