@@ -56,6 +56,28 @@ Card payment is not built yet. Keep checkout off in the real shop until it is.
 ## Dashboard
 In the operator panel. What each number means is in `supabase/migrations/0011_dashboard.sql`: a sale is an order that is Paid, Processing, Shipped or Delivered, on the day it was placed (UK time). Sales are without delivery, revenue is with delivery.
 
+## Accounts
+Customers can register, log in, see and follow their orders, and keep their details and addresses. Guests can still order. The rules are in the database: `supabase/migrations/0012_accounts.sql`.
+
+- **Switch**: in the operator panel, under Checkout and delivery. Off by default. While it is off, the account pages do not exist and nobody can register
+- Supabase keeps the logins and sends the emails. The shop asks it with the public key, from the server only: `packages/shared/src/account-auth.ts`. The login is in two cookies that scripts in the browser cannot read; `apps/store/src/proxy.ts` renews it
+- **The password is chosen after opening the link in the email**, never before. So nobody can register with the address of somebody else and wait for them to confirm it
+- **Guest orders** join an account when its email address is confirmed. An order placed while logged in belongs to that account, also with another email address
+- A customer reads and changes data only through functions that look up who is logged in (`account_now`). The tables are closed. The operator panel has its own login, which has nothing to do with these accounts
+- **Limits**: 10 login attempts in 15 minutes for one visitor and email, 3 emails an hour to one address, 20 addresses
+- `npm run backup` saves the customers' details and addresses, but not their passwords. Those are only in Supabase
+
+The emails are sent by Gmail, from `sporshiya.uk@gmail.com`. Before accounts are switched on, set in Supabase under Authentication:
+1. Email, SMTP settings: sender `sporshiya.uk@gmail.com`, name `Sporshiya`, host `smtp.gmail.com`, port `465`, username `sporshiya.uk@gmail.com`. The password is a Google app password. It is only in Supabase: never in a file of this project
+2. URL configuration, Site URL: `https://www.sporshiya.com`, without `/` at the end. The links in the emails use it
+3. Sign in, Email: "Confirm email" stays on, at least 8 characters in a password, links work for 3600 seconds
+4. Email, Templates: "Confirm sign up" from `supabase/emails/confirm.html`, with the subject "Confirm your account". "Reset password" from `supabase/emails/reset.html`, with the subject "Reset your password"
+5. Rate limits: 15 emails an hour. A free Gmail account may send about 500 a day, and then stops for up to 24 hours. 15 an hour is at most 360 a day
+
+Then register once with a real address, and choose a new password once. The email address of an account cannot be changed yet.
+
+If no emails arrive: a new password for the Google account ends the app password, so make a new one and put it in Supabase. The server log of the shop says "an email was not sent" when the limit is reached.
+
 ## What to change
 - Delivery methods and prices: in the operator panel, under Checkout and delivery
 - Products: in the operator panel
@@ -69,4 +91,4 @@ In the operator panel. What each number means is in `supabase/migrations/0011_da
 - Colours, type scale and buttons: `apps/store/src/app/globals.css`; fonts: `apps/store/src/app/layout.tsx`. The ORVEL section keeps its own in `apps/store/src/components/orvel`
 - Home page photo: `apps/store/public/images`, with its source in `apps/store/IMAGE_CREDITS.md`
 
-Not included: card payment, emails to customers, customer accounts, coupons, About and Contact.
+Not included: card payment, emails about orders, coupons, wishlist, reviews, loyalty points, About and Contact.

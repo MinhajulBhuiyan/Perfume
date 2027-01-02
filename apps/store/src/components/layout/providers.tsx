@@ -7,7 +7,7 @@ import { CatalogProvider } from "@/components/catalog";
 import { productsNow } from "@/lib/actions";
 import { useCart } from "@/lib/cart";
 
-type Props = { children: React.ReactNode; brands: number; categories: string[]; total: number; selling: boolean };
+type Props = { children: React.ReactNode; brands: number; categories: string[]; total: number; selling: boolean; accounts: boolean };
 
 export function Providers({ children, ...catalog }: Props) {
   const { selling } = catalog;

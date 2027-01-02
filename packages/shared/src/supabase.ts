@@ -14,13 +14,23 @@ function client(keyName: "SUPABASE_PUBLISHABLE_KEY" | "SUPABASE_SECRET_KEY", tim
     const url = process.env.SUPABASE_URL;
     const key = process.env[keyName];
     if (!url || !key) throw new Error(`SUPABASE_URL or ${keyName} is missing from .env.local`);
-    return (made ??= createClient(url, key, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      // The client's own time limit: after it, a question is not asked again. A database that is slow would only get slower.
-      db: { timeout },
-      global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store", signal: init?.signal ?? AbortSignal.timeout(timeout) }) },
-    }));
+    return (made ??= connect(url, key, timeout));
   };
+}
+
+const connect = (url: string, key: string, timeout: number, headers?: Record<string, string>) =>
+  createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    // The client's own time limit: after it, a question is not asked again. A database that is slow would only get slower.
+    db: { timeout },
+    global: { headers, fetch: (input, init) => fetch(input, { ...init, cache: "no-store", signal: init?.signal ?? AbortSignal.timeout(timeout) }) },
+  });
+
+/** The public key with the login of one customer. Made for one request and never kept. */
+export function userClient(token: string) {
+  const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key } = process.env;
+  if (!url || !key) throw new Error("SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY is missing from .env.local");
+  return connect(url, key, 8000, { Authorization: `Bearer ${token}` });
 }
 
 export const toRow = ({ line, notes, howToWear, notesImage, bestSeller, addedOrder, secondFamily: _, ...p }: Product) => ({

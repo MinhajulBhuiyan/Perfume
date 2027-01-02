@@ -64,7 +64,7 @@ export async function getDashboard(from: string, to: string): Promise<Dashboard>
 }
 
 /** The switch or the rules. The database refuses to open checkout while something that it needs is missing. */
-export async function saveCheckout(row: Partial<Pick<CheckoutState, "checkout_open" | "hold_minutes" | "max_unpaid" | "max_items" | "not_delivered" | "vat_rate">>) {
+export async function saveCheckout(row: Partial<Pick<CheckoutState, "checkout_open" | "accounts_open" | "hold_minutes" | "max_unpaid" | "max_items" | "not_delivered" | "vat_rate">>) {
   const { error } = await db().from("shop_settings").update(row).eq("only_row", true);
   check(error);
 }

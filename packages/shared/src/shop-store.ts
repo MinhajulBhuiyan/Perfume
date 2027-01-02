@@ -4,7 +4,8 @@
 import type { Checkout, OrderInput, Placed, SeenOrder } from "./orders.ts";
 import type { Product } from "./products.ts";
 import type { RichDoc } from "./rich.ts";
-import { failed, fromRow, readRows, shopClient as db, type Row } from "./supabase.ts";
+import { loginOver } from "./account-store.ts";
+import { failed, fromRow, readRows, shopClient as db, userClient, type Row } from "./supabase.ts";
 
 export type ShopFilters = {
   q?: string; // words from the name, brand, place, family, notes or description, in any order
@@ -226,9 +227,10 @@ export async function shopCheckout(): Promise<Checkout> {
   return data as Checkout;
 }
 
-/** Places an order. The database looks up every price and the stock. The same attempt sent twice is one order. */
-export async function shopPlaceOrder(order: OrderInput & { visitor: string }): Promise<Placed> {
-  const { data, error } = await db().rpc("place_order", { o: order });
+/** Places an order, with the login of the customer if there is one. The database looks up every price and the stock. The same attempt sent twice is one order. */
+export async function shopPlaceOrder(order: OrderInput & { visitor: string }, login?: string): Promise<Placed> {
+  let { data, error } = await (login ? userClient(login) : db()).rpc("place_order", { o: order });
+  if (login && loginOver(error)) ({ data, error } = await db().rpc("place_order", { o: order })); // as a guest
   if (error) throw failed(error);
   return data as Placed;
 }

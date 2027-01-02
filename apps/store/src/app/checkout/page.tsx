@@ -3,8 +3,9 @@ import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { shopCheckout } from "@perfume/shared/server";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
+import { getAccount } from "@/lib/account";
 import { askInTurn } from "@/lib/ask";
-import { main } from "@/lib/parts";
+import { extra, main } from "@/lib/parts";
 
 export const metadata: Metadata = { title: "Checkout" };
 
@@ -13,10 +14,11 @@ export default async function CheckoutPage() {
   // Not from the memory: a new delivery price counts at once.
   const checkout = await main("checkout, delivery methods", askInTurn(shopCheckout));
   if (!checkout.open) notFound();
+  const mine = checkout.accounts ? await extra("checkout, who is logged in", getAccount()) : undefined;
   return (
     <div className="shell pt-26 pb-16 md:pb-24">
       <h1 className="type-h1 mb-10">Checkout</h1>
-      <CheckoutForm methods={checkout.methods} vatRate={checkout.vat_rate} />
+      <CheckoutForm methods={checkout.methods} vatRate={checkout.vat_rate} accounts={checkout.accounts ?? false} account={mine?.account} />
     </div>
   );
 }

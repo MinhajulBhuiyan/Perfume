@@ -5,6 +5,7 @@ import { supabaseCatalog } from "./supabase.ts";
 
 // For the store, with the public key.
 export * from "./shop-store.ts";
+export * from "./account-store.ts";
 
 // For the operator panel, with the secret key.
 export type { Catalog, Found, Lists, Query } from "./catalog.ts";

@@ -5,6 +5,8 @@
   "exports": {
     ".": "./src/products.ts",
     "./orders": "./src/orders.ts",
+    "./accounts": "./src/accounts.ts",
+    "./account-auth": "./src/account-auth.ts",
     "./product-fields": "./src/product-fields.ts",
     "./lists": "./src/lists.ts",
     "./rich": "./src/rich.ts",

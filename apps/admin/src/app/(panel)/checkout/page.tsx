@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getCheckoutState } from "@perfume/shared/server";
 import { ukTime } from "@perfume/shared/orders";
 import { requireSession } from "@/lib/session";
+import { AccountsSwitch } from "@/components/accounts-switch";
 import { CheckoutSwitch } from "@/components/checkout-switch";
 import { DeliveryMethods } from "@/components/delivery-methods";
 import { SmallForm } from "@/components/small-form";
@@ -31,6 +32,7 @@ export default async function CheckoutPage() {
         <h2 id="rules" className="font-semibold">Rules</h2>
         <SmallForm key={JSON.stringify(rules)} what="rules" values={rules} button="Save rules" />
       </section>
+      {state.accounts_open !== undefined && <AccountsSwitch open={state.accounts_open} />}
     </div>
   );
 }

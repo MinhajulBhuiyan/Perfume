@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Menu, Search, ShoppingBag, X } from "lucide-react";
+import { ArrowUpRight, Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { brand } from "@/config/brand";
 import { categoryLabel, mainSize, packName, shortName, type Product } from "@/data/products";
@@ -17,7 +17,7 @@ const fullScreen =
   "top-0 left-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-y-auto rounded-none bg-background p-0 ring-0 sm:max-w-none";
 
 export function Header() {
-  const { categories } = useCatalog();
+  const { accounts, categories } = useCatalog();
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState("");
@@ -66,6 +66,12 @@ export function Header() {
             <button type="button" className="icon-btn" onClick={() => setSearch(true)} aria-label="Search">
               <Search className="size-5" />
             </button>
+            {/* On the smallest phones three icons push the name aside; there it is only in the menu. */}
+            {accounts && (
+              <Link href="/account" prefetch={false} className="icon-btn max-[374px]:hidden" aria-label="Your account">
+                <User className="size-5" />
+              </Link>
+            )}
             <button type="button" className={`icon-btn relative -mr-2.5`} onClick={() => setCartOpen(true)} aria-label={`Open cart, ${count} ${count === 1 ? "item" : "items"}`}>
               <ShoppingBag className="size-5" />
               {count > 0 && (
@@ -88,7 +94,7 @@ export function Header() {
             </DialogClose>
           </div>
           <nav className="shell flex flex-1 flex-col justify-center gap-1 py-6">
-            {[{ label: "Home", href: "/" }, { label: "All perfumes", href: "/shop" }, { label: "Brands", href: "/brands" }, ...categories.map((c) => ({ label: categoryLabel(c), href: `/shop?category=${encodeURIComponent(c)}` }))].map(
+            {[{ label: "Home", href: "/" }, { label: "All perfumes", href: "/shop" }, { label: "Brands", href: "/brands" }, ...categories.map((c) => ({ label: categoryLabel(c), href: `/shop?category=${encodeURIComponent(c)}` })), ...(accounts ? [{ label: "Account", href: "/account" }] : [])].map(
               (item, i) => (
                 <Link
                   key={item.href}

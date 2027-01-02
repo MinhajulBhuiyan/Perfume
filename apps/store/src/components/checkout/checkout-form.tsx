@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { Account, Address } from "@perfume/shared/accounts";
 import { addUp, deliveryCost, type Delivery } from "@perfume/shared/orders";
+import { Field } from "@/components/field";
 import { ProductPhoto } from "@/components/product/photo";
 import { money, packName, shortName, sizeLabel } from "@/data/products";
 import { productsNow } from "@/lib/actions";
@@ -30,12 +32,22 @@ const randomId = () => {
   return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
 };
 
-export function CheckoutForm({ methods, vatRate }: { methods: Delivery[]; vatRate: number | null }) {
+const ADDRESS = ["address1", "address2", "town", "county", "postcode"] as const;
+const sameAddress = (a: Address, v: Record<Key, string>) => ADDRESS.every((k) => a[k].toLowerCase().replace(/\s/g, "") === v[k].toLowerCase().replace(/\s/g, ""));
+
+type Props = { methods: Delivery[]; vatRate: number | null; accounts: boolean; account?: Account };
+
+export function CheckoutForm({ methods, vatRate, accounts, account }: Props) {
   const router = useRouter();
   const { lines, known, selling, ready, notices, dismiss } = useCart();
   const items = linesNow({ lines, known, selling });
   const live = items.filter((i) => !i.off);
-  const [values, setValues] = useState(EMPTY);
+  const [values, setValues] = useState(() => {
+    if (!account) return EMPTY;
+    const { addresses: [first], ...me } = account;
+    return { ...EMPTY, ...(first && Object.fromEntries(ADDRESS.map((k) => [k, first[k]]))), name: first?.name || me.name, email: me.email, phone: me.phone };
+  });
+  const [keep, setKeep] = useState(true); // the address, in the account
   const [picked, setPicked] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string[]>([]);
@@ -71,7 +83,7 @@ export function CheckoutForm({ methods, vatRate }: { methods: Delivery[]; vatRat
       if (attempt.current.content !== content) attempt.current = { content, id: randomId() };
       setErrors({});
       setProblem([]);
-      const answer = await placeOrder({ ...order, attempt: attempt.current.id }).catch(() => ({ failed: true as const }));
+      const answer = await placeOrder({ ...order, attempt: attempt.current.id, save: !!account && keep && !account.addresses.some((a) => sameAddress(a, values)) }).catch(() => ({ failed: true as const }));
       if ("key" in answer && answer.key) {
         setPlaced(true);
         for (const i of live) useCart.getState().setQty(i, 0);
@@ -123,26 +135,27 @@ export function CheckoutForm({ methods, vatRate }: { methods: Delivery[]; vatRat
         {[{ title: "Your details", fields: FIELDS.slice(0, 3) }, { title: "Delivery address in the UK", fields: FIELDS.slice(3) }].map((part) => (
           <fieldset key={part.title}>
             <legend className="type-h3 mb-5">{part.title}</legend>
+            {part.title === "Your details" && accounts && !account && <p className="type-small mb-5">Do you have an account? <Link href="/account/login?to=checkout" className="link font-medium">Log in</Link>. You can also order without one.</p>}
+            {part.title !== "Your details" && account && account.addresses.length > 1 && (
+              <div className="mb-5 flex flex-wrap gap-2">
+                {account.addresses.map((a) => (
+                  <button key={a.id} type="button" aria-pressed={sameAddress(a, values)} onClick={() => { setValues((v) => ({ ...v, name: a.name, ...Object.fromEntries(ADDRESS.map((k) => [k, a[k]])) })); setErrors({}); }} className="chip">
+                    {a.address1}, {a.postcode}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="grid gap-5 sm:grid-cols-2">
               {part.fields.map((f) => (
-                <div key={f.key} className={f.key === "name" || f.key.startsWith("address") ? "sm:col-span-2" : ""}>
-                  <label htmlFor={f.key} className="type-small mb-1.5 block font-medium">{f.label}</label>
-                  <input
-                    id={f.key}
-                    name={f.key}
-                    type={"type" in f ? f.type : "text"}
-                    autoComplete={f.autoComplete}
-                    required={!f.label.includes("optional")}
-                    value={values[f.key]}
-                    onChange={(e) => set(f.key, e.target.value)}
-                    aria-invalid={!!errors[f.key]}
-                    aria-describedby={errors[f.key] ? `${f.key}-error` : undefined}
-                    className="field w-full"
-                  />
-                  {errors[f.key] && <p id={`${f.key}-error`} className="type-small mt-1.5 font-medium text-primary">{errors[f.key]}</p>}
-                </div>
+                <Field key={f.key} id={f.key} label={f.label} type={"type" in f ? f.type : undefined} autoComplete={f.autoComplete} value={values[f.key]} error={errors[f.key]} onChange={(v) => set(f.key, v)} className={f.key === "name" || f.key.startsWith("address") ? "sm:col-span-2" : ""} />
               ))}
             </div>
+            {part.title !== "Your details" && account && !account.addresses.some((a) => sameAddress(a, values)) && (
+              <label className="mt-5 flex cursor-pointer items-center gap-3">
+                <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="size-5 shrink-0 accent-primary" />
+                Keep this address in my account
+              </label>
+            )}
           </fieldset>
         ))}
         <fieldset aria-describedby={errors.delivery ? "delivery-error" : undefined}>
