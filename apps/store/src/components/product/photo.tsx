@@ -11,28 +11,20 @@ type Props = {
   sizes: string;
   className?: string;
   imageClassName?: string;
-  style?: React.CSSProperties;
 };
 
-/** A photo that fills its box, with a skeleton until it has loaded. Give the box a size. */
-export function Photo({ src, alt, sizes, className, imageClassName, style }: Props) {
-  const [loaded, setLoaded] = useState(false);
+/** A photo that fills its box. Without one, or when it cannot be loaded, the box is plain grey. Give the box a size. */
+export function Photo({ src, alt, sizes, className, imageClassName }: Props) {
+  const [broken, setBroken] = useState("");
+  const missing = !src || broken === src;
   return (
-    <span style={style} className={cn("relative block overflow-hidden bg-blush", !loaded && "animate-pulse", className)}>
-      <Image
-        src={src}
-        alt={alt}
-        fill
-        sizes={sizes}
-        unoptimized={isRemote(src)}
-        onLoad={() => setLoaded(true)}
-        className={cn("object-cover transition-[opacity,scale,translate] duration-700", loaded ? "opacity-100" : "opacity-0", imageClassName)}
-      />
+    <span className={cn("relative block overflow-hidden", className, missing && "bg-soft")} {...(missing && alt && { role: "img", "aria-label": alt })}>
+      {!missing && <Image src={src} alt={alt} fill sizes={sizes} unoptimized={isRemote(src)} onError={() => setBroken(src)} className={cn("object-cover", imageClassName)} />}
     </span>
   );
 }
 
 /** A product's own photo: the whole bottle, on white. */
-export function ProductPhoto({ product, place, imageClassName, ...props }: Omit<Props, "src" | "alt" | "style"> & { product: Product; place?: string }) {
-  return <Photo {...props} src={product.image} alt={photoText(product, place)} style={{ backgroundColor: "#fff" }} imageClassName={cn("object-contain", imageClassName)} />;
+export function ProductPhoto({ product, place, className, imageClassName, ...props }: Omit<Props, "src" | "alt"> & { product: Product; place?: string }) {
+  return <Photo {...props} src={product.image} alt={photoText(product, place)} className={cn("bg-white", className)} imageClassName={cn("object-contain", imageClassName)} />;
 }

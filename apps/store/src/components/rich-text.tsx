@@ -16,7 +16,7 @@ const inline = (nodes: RichNode[] = []) =>
 const blocks = (nodes: RichNode[] = [], Heading: "h2" | "h3" = "h3"): React.ReactNode =>
   nodes.map((n, i) => {
     if (n.type === "heading") return <Heading key={i} className={`type-h3 text-foreground ${Heading === "h3" ? "!text-xl" : "pt-4"}`}>{inline(n.content)}</Heading>;
-    if (n.type === "image") return n.attrs && "src" in n.attrs && <Photo key={i} src={n.attrs.src} alt={n.attrs.alt} sizes="(min-width: 768px) 40vw, 100vw" className="aspect-[4/3] w-full rounded-2xl" />;
+    if (n.type === "image") return n.attrs && "src" in n.attrs && <Photo key={i} src={n.attrs.src} alt={n.attrs.alt} sizes="(min-width: 768px) 40vw, 100vw" className="aspect-[4/3] w-full" />;
     if (n.type === "bulletList") return <ul key={i} className="list-disc space-y-1 pl-5">{blocks(n.content)}</ul>;
     if (n.type === "orderedList") return <ol key={i} className="list-decimal space-y-1 pl-5">{blocks(n.content)}</ol>;
     if (n.type === "listItem") return <li key={i}>{blocks(n.content)}</li>;

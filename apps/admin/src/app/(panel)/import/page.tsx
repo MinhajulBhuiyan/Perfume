@@ -36,7 +36,7 @@ export default async function ImportPage({ searchParams }: PageProps<"/import">)
             <h2 id="fill" className="font-semibold">2. Fill it in</h2>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
               <li>Keep the first row, the Product ID and the Size ID. They tell us which row is which.</li>
-              <li>Write stock and prices under “New stock” and “New price”. “Stock now” and “Price now” are only to read, and so are the name, brand and size.</li>
+              <li>Write stock and prices under “New stock”, “New price” and “New sale price”. To end a sale, write none as the new sale price. “Stock now”, “Price now” and “Sale price now” are only to read, and so are the name, brand and size.</li>
               <li>An empty cell changes nothing. To empty a detail, use the product form.</li>
               <li>A product with more sizes has more rows. Filling in its details in one of them is enough.</li>
               <li>Put a comma between notes, seasons or occasions: Rose, Oud, Amber.</li>

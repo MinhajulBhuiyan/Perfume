@@ -126,7 +126,7 @@ export async function saveBulk(asked: Asked, mark: string, agreed: boolean): Pro
   if ("problem" in found) return found;
   if (!found.items.length) return { problem: "There is nothing to save." };
   if (markOf(found) !== mark) return { problem: "Something changed in the meantime. Nothing was saved. Check the changes again." };
-  if (!agreed && found.lines.some((l) => l.big)) return { problem: `Some prices change by more than ${BIG_CHANGE * 100}%. Tick the box first.` };
+  if (!agreed && found.lines.some((l) => l.big)) return { problem: `Some prices change by more than ${BIG_CHANGE * 100}%, or a sale price is that much below the normal price. Tick the box first.` };
   const { data, error } = await slowClient().rpc("save_changes", { the_kind: asked.kind === "import" ? "import" : "bulk", the_file: asked.kind === "import" ? asked.file : "", items: found.items });
   checked(error);
   return { id: Number(data) };

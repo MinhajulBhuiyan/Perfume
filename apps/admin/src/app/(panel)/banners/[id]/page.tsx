@@ -13,7 +13,7 @@ export default async function EditBannerPage({ params }: PageProps<"/banners/[id
   await requireSession();
   const { id } = await params;
   if (!/^\d{1,15}$/.test(id)) notFound();
-  const { data, instead } = await readOr(getBanner(id));
+  const { data, instead } = await readOr(getBanner(id), "0017_shop_front.sql");
   if (!instead && !data) notFound();
   return (
     <>

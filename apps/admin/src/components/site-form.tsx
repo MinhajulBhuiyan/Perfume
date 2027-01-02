@@ -3,30 +3,29 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import type { Picked } from "@perfume/shared/server";
-import type { Content, Errors, Featured, SiteSection } from "@perfume/shared/site";
-import { FeaturedPicker } from "./featured-picker";
-import { FEATURED_SECTION } from "./featured-section";
+import type { Content, Errors, SiteSection, TabKey, TabPicks } from "@perfume/shared/site";
+import { ProductPicker } from "./product-picker";
 import { SiteFieldInput } from "./site-field";
 import { useUnsaved } from "./use-unsaved";
 
 type Props = {
-  sections: SiteSection[];
+  sections: (SiteSection & { tab?: TabKey })[]; // tab: the section where its products are chosen
   values: Content;
   now?: Content; // what the shop shows for an empty field
   // Gives the errors. It may also go to another page when it is saved.
-  save: (values: Content, featured?: Featured) => Promise<Errors | undefined>;
+  save: (values: Content, tabs?: TabPicks) => Promise<Errors | undefined>;
   button: string;
   back?: string; // where Cancel goes
-  featured?: { chosen: Featured; picks: Picked[]; collections: { id: string; name: string }[] }; // for the home page
+  tabs?: { chosen: TabPicks; picks: Picked[] }; // for the home page
 };
 
 const without = <T,>(all: Record<string, T>, keys: string[]) => Object.fromEntries(Object.entries(all).filter(([k]) => !keys.includes(k)));
 
 /** Website settings, the home page or one banner. */
-export function SiteForm({ sections, values: start, now = {}, save, button, back, featured }: Props) {
-  const [before, setBefore] = useState(() => JSON.stringify([start, featured?.chosen]));
+export function SiteForm({ sections, values: start, now = {}, save, button, back, tabs }: Props) {
+  const [before, setBefore] = useState(() => JSON.stringify([start, tabs?.chosen]));
   const [values, setValues] = useState(start);
-  const [chosen, setChosen] = useState(featured?.chosen);
+  const [chosen, setChosen] = useState(tabs?.chosen);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, startSaving] = useTransition();
   const [uploading, setUploading] = useState(false);
@@ -44,14 +43,14 @@ export function SiteForm({ sections, values: start, now = {}, save, button, back
     setValues((v) => (value || key in start ? { ...v, [key]: value } : without(v, [key])));
     touch(key);
   };
-  const show = (section: SiteSection) => (
+  const show = (section: Props["sections"][number]) => (
     <section key={section.title} className="card space-y-4 p-5">
       <div>
         <h2 className="font-semibold">{section.title}</h2>
         {section.about && <p className="mt-1 text-sm text-ink-soft">{section.about}</p>}
       </div>
-      {section.title === FEATURED_SECTION.title && featured && chosen && (
-        <FeaturedPicker chosen={chosen} picks={featured.picks} collections={featured.collections} error={errors.featured} onChange={(next) => { setChosen(next); touch("featured"); }} />
+      {section.tab && tabs && chosen && (
+        <ProductPicker title={section.title} products={chosen[section.tab]} picks={tabs.picks} error={errors[section.tab]} onChange={(next) => { setChosen({ ...chosen, [section.tab!]: next }); touch(section.tab!); }} />
       )}
       {section.fields.map((f) => (
         <SiteFieldInput

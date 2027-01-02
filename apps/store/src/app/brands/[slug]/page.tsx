@@ -43,13 +43,13 @@ export default async function BrandPage({ params, searchParams }: PageProps<"/br
 
   const facts = [[brand.city, brand.country, brand.region].filter(Boolean).join(", "), brand.type, brand.founded_year && `Founded in ${brand.founded_year}`].filter(Boolean);
   return (
-    <div className="shell pt-26 pb-16 md:pb-24">
+    <div className="shell page-pad">
       <nav aria-label="Breadcrumb" className="type-label mb-6 text-muted-foreground">
         <Link href="/brands" className="link">Brands</Link>
       </nav>
-      {brand.cover_image && <Photo src={brand.cover_image} alt="" sizes="100vw" className="mb-8 aspect-[2/1] w-full rounded-2xl md:aspect-[3/1]" />}
+      {brand.cover_image && <Photo src={brand.cover_image} alt="" sizes="100vw" className="mb-8 aspect-[2/1] w-full md:aspect-[3/1]" />}
       <header className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-10">
-        {brand.logo && <Photo src={brand.logo} alt={`${brand.name} logo`} sizes="160px" style={{ backgroundColor: "#fff" }} className="size-32 shrink-0 rounded-2xl sm:size-40" imageClassName="object-contain p-3" />}
+        {brand.logo && <Photo src={brand.logo} alt={`${brand.name} logo`} sizes="160px" className="size-32 shrink-0 sm:size-40" imageClassName="object-contain p-3" />}
         <div>
           <h1 className="type-h1">{brand.name}</h1>
           {facts.length > 0 && <p className="mt-3 text-muted-foreground">{facts.join(" · ")}</p>}
@@ -68,8 +68,8 @@ export default async function BrandPage({ params, searchParams }: PageProps<"/br
         <p className="type-small text-muted-foreground">{total} {total === 1 ? "perfume" : "perfumes"}</p>
         <Link href={`/shop?brand=${encodeURIComponent(brand.name)}`} className="chip flex items-center gap-2"><SlidersHorizontal className="size-4" /> Filter</Link>
       </div>
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 xl:grid-cols-4">
-        {products.map((p) => <li key={p.slug}><ProductCard product={p} section="brand" /></li>)}
+      <ul className="grid grid-cols-2 gap-3 md:gap-5 md:grid-cols-3 xl:grid-cols-4">
+        {products.map((p) => <li key={p.slug}><ProductCard product={p} /></li>)}
       </ul>
       <Pages page={page} pages={lastPage(total)} href={(n) => `/brands/${brand.slug}${n > 1 ? `?page=${n}` : ""}`} />
     </div>

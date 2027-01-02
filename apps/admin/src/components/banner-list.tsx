@@ -10,8 +10,8 @@ import { dayText } from "@/lib/period";
 export function BannerList({ banners, today }: { banners: BannerRow[]; today: string }) {
   const [problem, setProblem] = useState("");
   const [busy, startChange] = useTransition();
-  const shown = banners.find((b) => bannerState(b, today) === "on");
-  const mark = (b: BannerRow) => ({ off: "Off", ended: "On, but its last day is over", later: `On, starts ${dayText(b.starts_on ?? today)}`, on: b === shown ? "In the shop now" : "On, waits for the banner above it" })[bannerState(b, today)];
+  const shown = banners.filter((b) => bannerState(b, today) === "on").slice(0, 6);
+  const mark = (b: BannerRow) => ({ off: "Off", ended: "On, but its last day is over", later: `On, starts ${dayText(b.starts_on ?? today)}`, on: shown.includes(b) ? `In the shop now, number ${shown.indexOf(b) + 1}` : "On, but there are six before it" })[bannerState(b, today)];
   const days = (b: BannerRow) => [b.starts_on && `from ${dayText(b.starts_on)}`, b.ends_on && `until ${dayText(b.ends_on)}`].filter(Boolean).join(" ") || "no dates";
   const run = (what: () => Promise<string | undefined>) => startChange(async () => setProblem((await what()) ?? ""));
 
@@ -23,7 +23,7 @@ export function BannerList({ banners, today }: { banners: BannerRow[]; today: st
           <li key={b.id} className="flex flex-wrap items-center gap-3 py-4">
             <div className="min-w-48 flex-1 text-sm">
               <p className="font-medium break-words">{b.title}</p>
-              <p className="text-ink-soft"><span className={b === shown ? "rounded-full bg-blush px-2 py-0.5 text-ink" : ""}>{mark(b)}</span> · {days(b)} · order {b.position}</p>
+              <p className="text-ink-soft"><span className={shown.includes(b) ? "rounded-full bg-blush px-2 py-0.5 text-ink" : ""}>{mark(b)}</span> · {days(b)} · order {b.position}</p>
             </div>
             <button type="button" disabled={busy} onClick={() => run(() => turnBanner(String(b.id), !b.active))} aria-label={`Turn ${b.active ? "off" : "on"} ${b.title}`} className="btn-line">{b.active ? "Turn off" : "Turn on"}</button>
             <Link href={`/banners/${b.id}`} aria-label={`Edit ${b.title}`} className="btn-line">Edit</Link>

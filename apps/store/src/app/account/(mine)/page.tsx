@@ -30,7 +30,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/account">
                 </span>
                 <span className="type-small">{o.items} {o.items === 1 ? "item" : "items"}</span>
                 <span>{money(o.total)}</span>
-                <span className="type-small rounded-full bg-blush px-4 py-1.5">{o.status}</span>
+                <span className="type-small bg-soft px-4 py-1.5">{o.status}</span>
               </Link>
             </li>
           ))}

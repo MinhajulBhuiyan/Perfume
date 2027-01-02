@@ -93,7 +93,7 @@ function Fold({ title, open, children }: { title: string; open?: boolean; childr
     <details open={open} className="group border-b">
       <summary className="type-label flex min-h-14 cursor-pointer list-none items-center justify-between">
         {title}
-        <span aria-hidden className="type-body transition-transform group-open:rotate-45">+</span>
+        <span aria-hidden className="type-body group-open:rotate-45">+</span>
       </summary>
       {children}
     </details>
@@ -141,7 +141,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
   ).filter(([, key]) => details[key] || details.rich[key]); // one with only a picture has no words
 
   return (
-    <div className="pt-18">
+    <div>
       {data && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />}
       <PickedPicture key={`pictures-${product.slug}`}>
         <div className="shell grid gap-10 py-6 md:grid-cols-[1.15fr_1fr] lg:gap-20">
@@ -152,7 +152,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
               {product.brand && <> / {brandPage ? <Link href={`/brands/${details.brand_slug}`} className="link">{product.brand}</Link> : product.brand}</>}
             </nav>
             <h1 className="type-h2">{shortName(product)}</h1>
-            {product.line && <p className="type-h3 mt-3 text-primary">{product.line}</p>}
+            {product.line && <p className="type-h3 mt-2">{product.line}</p>}
             <div className="mt-6">
               <BuyBox product={product} sticky />
               <CompareButton product={product} className="mt-3" />
@@ -187,7 +187,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
 
       {details.story_images.length > 0 && (
         <ul className="shell grid grid-cols-2 gap-4 pt-10 md:grid-cols-3" aria-label={`More pictures of ${product.name}`}>
-          {details.story_images.map((src, i) => <li key={i}><Photo src={src} alt={photoText(product, `${i + 1} of ${details.story_images.length} about it`)} sizes="(min-width: 768px) 33vw, 50vw" className="aspect-square rounded-2xl" /></li>)}
+          {details.story_images.map((src, i) => <li key={i}><Photo src={src} alt={photoText(product, `${i + 1} of ${details.story_images.length} about it`)} sizes="(min-width: 768px) 33vw, 50vw" className="aspect-square" /></li>)}
         </ul>
       )}
 

@@ -29,7 +29,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
   const mine = accounts && (await extra("order, is somebody logged in", getAccount()));
 
   return (
-    <div className="shell pt-26 pb-16 md:pb-24">
+    <div className="shell page-pad">
       <h1 className="type-h1">{order.status === "Paid" || back ? "Thank you" : "Your order"}</h1>
       <p className="type-h3 mt-6">Order number {order.number}</p>
       {back ? <PaymentWait /> : <p className="type-body mt-3 max-w-2xl">{aboutOrder(order)}</p>}
@@ -40,7 +40,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
       {order.tracking_number && <p className="type-body mt-3">Tracking number: <span className="font-medium">{order.tracking_number}</span></p>}
 
       {accounts && (
-        <aside className="type-small mt-8 max-w-2xl rounded-2xl bg-blush p-5">
+        <aside className="type-small mt-8 max-w-2xl bg-soft p-5">
           {mine ? <Link href="/account" className="link font-medium">See all your orders</Link> : <>Would you like to see your orders in one place? <Link href={`/account/register?order=${key}`} className="link font-medium">Create an account</Link>. You do not need one.</>}
         </aside>
       )}

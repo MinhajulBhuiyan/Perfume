@@ -5,16 +5,17 @@ import Form from "next/form";
 import Image from "next/image";
 import Link from "next/link";
 import { sizeLabel } from "@perfume/shared";
-import { BULK, SET_FIELDS, type BulkField, type BulkRow, type Edit, type Lists } from "@perfume/shared/bulk";
+import { BULK, NO_SALE, SET_FIELDS, type BulkField, type BulkRow, type Edit, type Lists } from "@perfume/shared/bulk";
 import type { Preview } from "@perfume/shared/server";
 import { checkChanges, type Sent } from "@/lib/bulk-actions";
 import { BulkSelects, type Chosen } from "./bulk-filters";
 import { ChangePreview } from "./change-preview";
 import { useUnsaved } from "./use-unsaved";
 
-const NUMBERS = ["price", "stock", "low_stock_limit"] as const;
+const NUMBERS = ["price", "sale_price", "stock", "low_stock_limit"] as const;
 type NumberField = (typeof NUMBERS)[number];
-const shown = (row: BulkRow, f: NumberField) => (row[f] === null ? "" : f === "price" ? row.price.toFixed(2) : String(row[f]));
+const isMoney = (f: string) => f === "price" || f === "sale_price";
+const shown = (row: BulkRow, f: NumberField) => (row[f] === null ? "" : isMoney(f) ? row[f].toFixed(2) : String(row[f]));
 
 type Props = { rows: BulkRow[]; total: number; filters: Chosen; lists: Lists; children: React.ReactNode };
 
@@ -108,7 +109,7 @@ export function BulkTable({ rows, total, filters, lists, children }: Props) {
               {choices.map((c) => <option key={c}>{c}</option>)}
             </select>
           ) : (
-            <input value={value} onChange={(e) => setValue(e.target.value)} inputMode="numeric" aria-label={`New ${info.label.toLowerCase()}`} className="field w-28" />
+            <input value={value} onChange={(e) => setValue(e.target.value)} inputMode={field === "sale_price" ? "text" : "numeric"} placeholder={field === "sale_price" ? `amount or ${NO_SALE}` : undefined} aria-label={`New ${info.label.toLowerCase()}`} className={field === "sale_price" ? "field w-44" : "field w-28"} />
           )}
           <button type="button" disabled={!chosen || !value.trim()} onClick={() => look({ kind: "set", field, value, ...(everything ? { filters } : { sizes: [...ticked] }) })} className="btn-line">Check</button>
           {allHere && total > rows.length && !everything && <button type="button" onClick={() => setEverything(true)} className="underline">Choose all {total} that were found</button>}
@@ -123,7 +124,7 @@ export function BulkTable({ rows, total, filters, lists, children }: Props) {
             <thead className="border-b border-line text-ink-soft">
               <tr>
                 <th scope="col" className="px-3 py-3"><input type="checkbox" checked={allHere} onChange={(e) => tick(rows.map((r) => String(r.id)), e.target.checked)} aria-label="Tick every row on this page" className="size-5 accent-brown" /></th>
-                {["Photo", "Name", "Brand", "Size", "Price (£)", "Stock", "Low-stock level", "Visible"].map((h) => <th key={h} scope="col" className="px-3 py-3 font-medium whitespace-nowrap">{h}</th>)}
+                {["Photo", "Name", "Brand", "Size", "Price (£)", "Sale price (£)", "Stock", "Low-stock level", "Visible"].map((h) => <th key={h} scope="col" className="px-3 py-3 font-medium whitespace-nowrap">{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -141,7 +142,7 @@ export function BulkTable({ rows, total, filters, lists, children }: Props) {
                       const now = typed[id]?.[f] ?? shown(r, f);
                       return (
                         <td key={f} className="px-3 py-2">
-                          <input value={now} onChange={(e) => setTyped((old) => ({ ...old, [id]: { ...old[id], [f]: e.target.value } }))} inputMode={f === "price" ? "decimal" : "numeric"} placeholder="–" aria-label={`${BULK[f].label} of ${label}`} className={`field w-24 ${now.trim() !== shown(r, f) ? "border-2 border-brown bg-blush" : ""}`} />
+                          <input value={now} onChange={(e) => setTyped((old) => ({ ...old, [id]: { ...old[id], [f]: e.target.value } }))} inputMode={isMoney(f) ? "decimal" : "numeric"} placeholder="–" aria-label={`${BULK[f].label} of ${label}`} className={`field w-24 ${now.trim() !== shown(r, f) ? "border-2 border-brown bg-blush" : ""}`} />
                         </td>
                       );
                     })}
@@ -149,7 +150,7 @@ export function BulkTable({ rows, total, filters, lists, children }: Props) {
                   </tr>
                 );
               })}
-              {!rows.length && <tr><td colSpan={9} className="px-3 py-8 text-center text-ink-soft">Nothing matches.</td></tr>}
+              {!rows.length && <tr><td colSpan={10} className="px-3 py-8 text-center text-ink-soft">Nothing matches.</td></tr>}
             </tbody>
           </table>
         </div>

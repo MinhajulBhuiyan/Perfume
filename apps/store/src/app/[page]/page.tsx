@@ -29,7 +29,7 @@ export default async function InfoPage({ params }: PageProps<"/[page]">) {
   const rows = slug === "contact" ? contactRows(business) : [];
   const social = slug === "contact" ? socialLinks(business) : [];
   return (
-    <div className="shell pt-26 pb-16 md:pb-24">
+    <div className="shell page-pad">
       <h1 className="type-h1 break-words">{page.title}</h1>
       <div className="mt-8 max-w-2xl space-y-8">
         {(rows.length > 0 || social.length > 0) && (

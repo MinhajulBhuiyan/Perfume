@@ -2,14 +2,13 @@
 
 /**
  * side: the longest side it is made smaller to. width: the least it needs after that, in pixels.
- * shape: wide is wider than high, tall is higher than wide.
+ * shape: wide is wider than high.
  */
 export const PICTURES = {
   photo: { side: 1500, width: 1, shape: "" },
-  hero_wide: { side: 2600, width: 1600, shape: "wide" },
-  hero_tall: { side: 2400, width: 800, shape: "tall" },
   banner_wide: { side: 2400, width: 1200, shape: "wide" },
   banner_tall: { side: 1600, width: 700, shape: "" },
+  advert: { side: 1800, width: 1000, shape: "wide" },
   category: { side: 1000, width: 500, shape: "" },
 } as const;
 export type PictureKind = keyof typeof PICTURES;
@@ -22,7 +21,6 @@ export const MAX_SENT = 4_000_000; // what is left after making it smaller; the 
 export function sizeProblem(kind: PictureKind, width: number, height: number): string {
   const { width: least, shape } = PICTURES[kind];
   if (shape === "wide" && width <= height) return "This picture is not wide. Choose one that is wider than it is high.";
-  if (shape === "tall" && height <= width) return "This picture is not tall. Choose one that is higher than it is wide.";
   if (width < least) return `This picture is too small: it is ${width} pixels wide and needs at least ${least}.`;
   return "";
 }

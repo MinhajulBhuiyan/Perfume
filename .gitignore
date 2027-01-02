@@ -41,8 +41,12 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Claude instructions, skills and shared settings are committed.
-# Personal settings and local tool state are not.
+# Claude instructions and shared settings are committed.
+# Personal settings, local tool state and the two design skills (139 MB) are not.
+.claude/skills/impeccable/
+.claude/skills/design-taste-frontend/
+.claude/agents/impeccable-*.md
+skills-lock.json
 .claude/settings.local.json
 .claude/worktrees/
 CLAUDE.local.md

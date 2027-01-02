@@ -14,7 +14,7 @@ export function Nothing({ q, help, filtered, onSearch, onClear, onUnfilter }: Pr
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             {help.close.map((c) => (
               <button key={c.name} type="button" className="chip" onClick={() => onSearch(c.name)}>
-                {c.name} <span className="ml-1 font-normal tracking-normal text-muted-foreground">{c.count}</span>
+                {c.name} <span className="ml-1 font-normal text-muted-foreground">{c.count}</span>
               </button>
             ))}
           </div>

@@ -10,14 +10,7 @@ export const SHOP_ADDRESS = "https://www.sporshiya.com";
 export const DEFAULTS = {
   name: "Sporshiya",
   tagline: "Oud, floral, woody and fresh",
-  hero_title: "Oud, rose, cedar and sea salt.",
-  hero_button: "Shop perfumes",
-  hero_button_link: "/shop",
-  hero_button2: "Browse brands",
-  hero_button2_link: "/brands",
-  featured_title: "Featured",
-  new_title: "New arrivals",
-  cheap_title: "£10 and under",
+  ovals_title: "The collection in ovals",
   brands_title: "Shop by brand",
 };
 export type Words = typeof DEFAULTS;
@@ -48,7 +41,7 @@ export const BUSINESS: SiteSection[] = [
     about: "Leave a field empty to keep the original. It is shown in grey.",
     fields: [
       { key: "name", label: "Business name", kind: "text", max: 30, hint: "at the top of the shop and in the page titles" },
-      { key: "tagline", label: "Slogan", kind: "text", max: 60, hint: "in the footer and in the title of the home page, without a full stop" },
+      { key: "tagline", label: "Slogan", kind: "text", max: 60, hint: "in the title of the home page, as browsers and Google show it, without a full stop" },
     ],
   },
   {
@@ -66,41 +59,74 @@ export const BUSINESS: SiteSection[] = [
 
 const LINK = "a page of the shop, such as /shop, or a full link that starts with https://";
 
-export const HOME: SiteSection[] = [
+/** The tabs of the home page, in this order. One without products is not in the shop. */
+export const TABS = [
+  { key: "new", title: "New in", about: "Nothing chosen: products with the tick “New arrival” first, and then the newest ones." },
+  { key: "offers", title: "Offers", about: "Only products with a sale price are shown here, also when you choose them yourself. Enter a sale price on the page of the product. Nothing chosen: products on sale, those with the tick “Featured” first. No sale prices: no tab." },
+  { key: "best", title: "Best sellers", about: "Nothing chosen: products with the tick “Best seller”. None of those: the products that sold most in paid orders of the last 90 days. No paid orders: no tab." },
+] as const;
+export type TabKey = (typeof TABS)[number]["key"];
+/** The ids of the chosen products for each tab, in the owner's order. */
+export type TabPicks = Record<TabKey, string[]>;
+export const MAX_PICKS = 8;
+/** The chosen products of each tab, from what was typed or kept. */
+export function readPicks(v: unknown): TabPicks {
+  const given = object(v);
+  return Object.fromEntries(TABS.map(({ key }) => [key, [...new Set(all(given[key]).filter((id) => typeof id === "string"))]])) as TabPicks;
+}
+
+const advert = (n: number): SiteField[] => [
+  { key: `advert${n}_picture`, label: `Picture of advert ${n}`, kind: "picture", picture: "advert", hint: "wide, at least 1000 pixels. It is cut to about 2 by 1, such as 1200 by 580" },
+  { key: `advert${n}_alt`, label: `What advert ${n} shows`, kind: "text", max: 150, hint: "for people who cannot see it. Include the words that are in the picture" },
+  { key: `advert${n}_link`, label: `Where advert ${n} goes`, kind: "link", hint: LINK },
+];
+export const ADVERTS: SiteSection = { title: "Two adverts", about: "Two pictures beside each other, under the round pictures. Without a picture it is not in the shop.", fields: [...advert(1), ...advert(2)] };
+export const HEADINGS: SiteSection = {
+  title: "Headings",
+  about: "Leave a field empty to keep the original. It is shown in grey.",
+  fields: [
+    { key: "ovals_title", label: "Heading of the ovals", kind: "text", max: 40 },
+    { key: "brands_title", label: "Heading of the brands", kind: "text", max: 40 },
+  ],
+};
+const HOME = [ADVERTS, HEADINGS];
+/** Round pictures that are not of a category. Gift sets and Sale are in the shop only while there are such products. */
+export const GIFTS = "Gift sets";
+export const NEW_IN = "New in";
+export const SALE = "Sale";
+/** The field for the picture of a category. */
+export const categoryField = (name: string, label: string): SiteField => ({ key: `category ${name}`, label, kind: "picture", picture: "category", hint: "square, at least 500 pixels. It is cut to a circle" });
+
+export const TRUST = ["trust_1", "trust_2", "trust_3", "trust_4"];
+/** The offer bar above the header, and the strip under the menu. They are on every page. */
+export const TOP: SiteSection[] = [
   {
-    title: "Main picture and text",
-    about: "Leave a field empty to keep the original. It is shown in grey.",
+    title: "Offer bar",
+    about: "The green bar at the very top.",
     fields: [
-      { key: "hero_title", label: "Heading", kind: "text", max: 60 },
-      { key: "hero_text", label: "Text under it", kind: "text", max: 140, hint: "empty: the number of perfumes and brands, counted automatically" },
-      { key: "hero_button", label: "First button", kind: "text", max: 24 },
-      { key: "hero_button_link", label: "Link of the first button", kind: "link", hint: LINK },
-      { key: "hero_button2", label: "Second button", kind: "text", max: 24 },
-      { key: "hero_button2_link", label: "Link of the second button", kind: "link", hint: LINK },
-      { key: "hero_wide", label: "Main picture for computers", kind: "picture", picture: "hero_wide", hint: "wide, at least 1600 pixels. Keep the left side calm: the text is there" },
-      { key: "hero_tall", label: "Main picture for phones", kind: "picture", picture: "hero_tall", hint: "tall, at least 800 pixels wide. Keep the top calm: the text is there. Empty: the picture for computers, cut to fit" },
-      { key: "hero_alt", label: "What the main picture shows", kind: "text", max: 150, hint: "for people who cannot see it" },
+      { key: "offer_on", label: "On", kind: "check", hint: "customers can see it" },
+      { key: "offer_text", label: "Text", kind: "text", max: 90 },
+      { key: "offer_button", label: "Words of the link", kind: "text", max: 24, hint: "such as Shop now. Empty: no link" },
+      { key: "offer_link", label: "Where the link goes", kind: "link", hint: LINK },
     ],
   },
   {
-    title: "Headings",
-    about: "The products in these rows are chosen automatically. Products with the tick “Featured” come first.",
+    title: "Trust strip",
+    about: "Up to four short texts under the black menu. Customers rely on them: turn the strip on only when each one is true.",
     fields: [
-      { key: "new_title", label: "Heading of the newest perfumes", kind: "text", max: 40 },
-      { key: "cheap_title", label: "Heading of the perfumes up to £10", kind: "text", max: 40, hint: "this row always shows perfumes of £10 or less" },
-      { key: "brands_title", label: "Heading of the brands", kind: "text", max: 40 },
+      { key: "trust_on", label: "On", kind: "check", hint: "customers can see it" },
+      ...TRUST.map((key, i): SiteField => ({ key, label: `Text ${i + 1}`, kind: "text", max: 40, hint: i ? undefined : "an empty text is not shown" })),
     ],
   },
 ];
-export const FEATURED_TITLE: SiteField = { key: "featured_title", label: "Heading of the row", kind: "text", max: 40 };
-export const MAX_FEATURED = 8;
-/** The field for the picture of a category. */
-export const categoryField = (name: string, label: string): SiteField => ({ key: `category ${name}`, label, kind: "picture", picture: "category", hint: "square, at least 500 pixels" });
+/** What the form begins with while nothing was ever saved. Both are off. */
+export const TOP_START: Content = { trust_1: "UK delivery", trust_2: "Secure payment by Stripe", trust_3: "14-day returns" };
 
 export const BANNER: SiteSection[] = [
   {
     title: "Text",
     fields: [
+      { key: "label", label: "Small words above the heading", kind: "text", max: 30, hint: "such as New collection" },
       { key: "title", label: "Heading", kind: "text", max: 80, required: true },
       { key: "text", label: "Text", kind: "area", max: 240 },
       { key: "button", label: "Words on the button", kind: "text", max: 24 },
@@ -111,7 +137,7 @@ export const BANNER: SiteSection[] = [
     title: "Picture",
     about: "Without a picture the banner shows only the text.",
     fields: [
-      { key: "image_wide", label: "Wide picture", kind: "picture", picture: "banner_wide", hint: "at least 1200 pixels wide. It is cut to a strip of 21 by 9" },
+      { key: "image_wide", label: "Picture for computers", kind: "picture", picture: "banner_wide", hint: "at least 1200 pixels wide. On a computer it is the right half of the banner, cut to about 4 by 3" },
       { key: "image_tall", label: "Picture for phones", kind: "picture", picture: "banner_tall", hint: "at least 700 pixels wide. It is cut to 4 by 3. Empty: the wide one" },
       { key: "image_alt", label: "What the picture shows", kind: "text", max: 150, hint: "for people who cannot see it. Include the words that are in the picture" },
     ],
@@ -122,15 +148,13 @@ export const BANNER: SiteSection[] = [
       { key: "active", label: "On", kind: "check", hint: "customers can see it on its days" },
       { key: "starts_on", label: "First day", kind: "day", hint: "empty: at once" },
       { key: "ends_on", label: "Last day", kind: "day", hint: "empty: until you turn it off. Days are in UK time, and the last day is included" },
-      { key: "position", label: "Order", kind: "number", hint: "1 is first. The shop shows one banner at a time: the first one that is on" },
+      { key: "position", label: "Order", kind: "number", hint: "1 is first. The shop shows at most six banners, and customers go from one to the next themselves" },
     ],
   },
 ];
 
 export type Content = Record<string, string>;
 export type Errors = Record<string, string>;
-/** The ids of the chosen products in the owner's order, or else one collection. */
-export type Featured = { products: string[]; collection: string };
 
 /** A page of the shop, such as /shop, or a full link. Empty when it is neither: nothing that could run code gets through. */
 export function ownLink(v: unknown): string {
@@ -211,6 +235,21 @@ export function parseSite(fields: SiteField[], input: Record<string, unknown>, o
   return { content, errors };
 }
 
+export function parseTop(input: Record<string, unknown>, ours: Ours) {
+  const { content: c, errors } = parseSite(fieldsOf(TOP), input, ours);
+  if (c.offer_button && !c.offer_link) errors.offer_link ??= "Enter where the link goes to, or leave its words empty.";
+  if (c.offer_link && !c.offer_button) errors.offer_button ??= "Enter the words of the link, such as Shop now.";
+  if (c.offer_on && !c.offer_text) errors.offer_text ??= "Enter the text, or turn the offer bar off.";
+  if (c.trust_on && !TRUST.some((key) => c[key])) errors.trust_1 ??= "Enter a text, or turn the trust strip off.";
+  return { content: c, errors };
+}
+
+export function parseHome(input: Record<string, unknown>, ours: Ours) {
+  const { content: c, errors } = parseSite(fieldsOf(HOME), input, ours);
+  for (const n of [1, 2]) if (c[`advert${n}_picture`] && !c[`advert${n}_alt`]) errors[`advert${n}_alt`] ??= "Say in a few words what the picture shows.";
+  return { content: c, errors };
+}
+
 export function parseBanner(input: Record<string, unknown>, ours: Ours) {
   const { content: c, errors } = parseSite(fieldsOf(BANNER), input, ours);
   if (c.button && !c.link) errors.link ??= "Enter where the button goes to, or leave its words empty.";
@@ -221,7 +260,7 @@ export function parseBanner(input: Record<string, unknown>, ours: Ours) {
   const text = (key: string) => c[key] ?? "";
   return {
     row: {
-      title: c.title, text: text("text"), button: text("button"), link: text("link"), image_wide: text("image_wide"), image_tall: text("image_tall"), image_alt: text("image_alt"),
+      label: text("label"), title: c.title, text: text("text"), button: text("button"), link: text("link"), image_wide: text("image_wide"), image_tall: text("image_tall"), image_alt: text("image_alt"),
       active: c.active === "yes", starts_on: c.starts_on ?? null, ends_on: c.ends_on ?? null, position: Number(c.position ?? 1),
     },
   };
@@ -236,15 +275,18 @@ export const bannerState = (b: Pick<BannerRow, "active" | "starts_on" | "ends_on
 
 // What the shop reads ---------------------------------------------------------------------------------
 
-export type Banner = { title: string; text: string; link: string; button: string; image_wide: string; image_tall: string; image_alt: string };
+export type Banner = { label: string; title: string; text: string; link: string; button: string; image_wide: string; image_tall: string; image_alt: string };
 export type PageLink = { slug: PageSlug; title: string };
 export type Site = {
   business: Content;
   home: Content;
-  featured: Featured; // here the collection is its name
-  categories: Record<string, string>; // pictures, by the name of the category
+  tabs: TabPicks;
+  adverts: { picture: string; alt: string; link: string }[];
+  categories: Record<string, string>; // round pictures, by the name of the category
   pages: PageLink[]; // the published ones, in the order of the footer
-  banner?: Banner;
+  offer?: { text: string; button: string; link: string }; // while the offer bar is on
+  trust: string[]; // the texts of the trust strip while it is on
+  banners: Banner[]; // what is on today, in the owner's order
 };
 
 const object = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -256,20 +298,27 @@ export function readSite(data: unknown): Site {
   const d = object(data);
   const home = object(d.home);
   const good = (fields: SiteField[], from: unknown) => parseSite(fields, object(from), () => true).content;
-  const b = object(d.banner);
-  const button = ownLink(b.link) && text(b.button);
+  const words = good(fieldsOf(HOME), home);
+  // Before 0017 the database gives only one banner.
+  const banners = (Array.isArray(d.banners) ? d.banners : [d.banner]).map(object).filter((b) => text(b.title)).map((b): Banner => {
+    const button = ownLink(b.link) && text(b.button);
+    return { label: text(b.label), title: text(b.title), text: text(b.text), link: button && ownLink(b.link), button, image_wide: safePicture(b.image_wide), image_tall: safePicture(b.image_tall), image_alt: text(b.image_alt) };
+  });
+  const top = good(fieldsOf(TOP), d.top);
+  const offerButton = (top.offer_link && top.offer_button) || "";
   return {
+    offer: top.offer_on && top.offer_text ? { text: top.offer_text, button: offerButton, link: offerButton && top.offer_link } : undefined,
+    trust: top.trust_on ? TRUST.flatMap((key) => top[key] ?? []) : [],
     business: good(fieldsOf(BUSINESS), d.business),
-    home: good([...fieldsOf(HOME), FEATURED_TITLE], home),
-    featured: { products: all(home.featured_products).filter((v) => typeof v === "string").slice(0, MAX_FEATURED), collection: text(d.collection) },
+    home: words,
+    tabs: readPicks(home.tabs),
+    adverts: [1, 2].flatMap((n) => (words[`advert${n}_picture`] ? [{ picture: words[`advert${n}_picture`], alt: words[`advert${n}_alt`] ?? "", link: words[`advert${n}_link`] ?? "" }] : [])),
     categories: Object.fromEntries(Object.entries(object(home.category_pictures)).map(([name, v]) => [name, safePicture(v)]).filter(([, v]) => v)),
     pages: PAGES.flatMap(({ slug }) => {
       const title = text(all(d.pages).map(object).find((p) => p.slug === slug)?.title, 80);
       return title ? [{ slug, title }] : [];
     }),
-    banner: text(b.title)
-      ? { title: text(b.title), text: text(b.text), link: button && ownLink(b.link), button, image_wide: safePicture(b.image_wide), image_tall: safePicture(b.image_tall), image_alt: text(b.image_alt) }
-      : undefined,
+    banners,
   };
 }
 

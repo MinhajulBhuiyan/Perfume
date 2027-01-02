@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { MotionConfig } from "motion/react";
 import { CatalogProvider } from "@/components/catalog";
 import { productsNow } from "@/lib/actions";
 import { useCart, type Limits } from "@/lib/cart";
@@ -54,7 +53,7 @@ export function Providers({ children, ...catalog }: Props) {
 
   return (
     <CatalogProvider {...catalog}>
-      <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      {children}
     </CatalogProvider>
   );
 }

@@ -5,7 +5,7 @@ import { requireAccount } from "@/lib/account";
 export default async function AccountLayout({ children }: { children: React.ReactNode }) {
   await requireAccount();
   return (
-    <div className="shell pt-26 pb-16 md:pb-24">
+    <div className="shell page-pad">
       <p className="type-h1 mb-6">Your account</p>
       <Tabs />
       {children}

@@ -3,12 +3,12 @@ import { check, ListError } from "./list-store.ts";
 import { MAX_SENT, readPicture, sizeProblem, type PictureKind } from "./picture.ts";
 import { richValue } from "./rich.ts";
 import {
-  BUSINESS, categoryField, FEATURED_TITLE, HOME, MAX_FEATURED, pageInfo, PAGES, parseBanner, parsePage, parseSite,
-  type BannerRow, type Content, type Errors, type Featured, type PageRow, type PageSlug,
+  BUSINESS, categoryField, GIFTS, MAX_PICKS, NEW_IN, SALE, pageInfo, PAGES, parseBanner, parseHome, parsePage, parseSite, parseTop, readPicks, TABS, TOP_START,
+  type BannerRow, type Content, type Errors, type PageRow, type PageSlug, type TabPicks,
 } from "./site.ts";
 import { adminClient as db, photoBucket } from "./supabase.ts";
 
-/** The database does not have these tables yet: their migration file did not run. */
+/** The database does not have this table, column or function yet: its migration file did not run. */
 export class NotReady extends ListError {
   constructor() {
     super("The database is not ready for this part yet.");
@@ -16,7 +16,7 @@ export class NotReady extends ListError {
 }
 type Problem = { code?: string; message: string } | null;
 export const checked = (error: Problem) => {
-  if (["PGRST202", "PGRST205", "42P01"].includes(error?.code ?? "")) throw new NotReady();
+  if (["PGRST202", "PGRST204", "PGRST205", "42P01", "42703"].includes(error?.code ?? "")) throw new NotReady();
   check(error);
 };
 
@@ -39,15 +39,17 @@ export async function storePicture(bytes: Uint8Array, kind: PictureKind): Promis
 
 // Website settings and home page ----------------------------------------------------------------------
 
-type HomeContent = Content & { featured_products?: string[]; featured_collection?: string; category_pictures?: Record<string, string> };
+type HomeContent = Content & { tabs?: TabPicks; category_pictures?: Record<string, string> };
 
-async function readPart(part: "business" | "home") {
+type Part = "business" | "home" | "top";
+async function readPart(part: Part) {
   const { data, error } = await db().from("site").select("content").eq("part", part).maybeSingle();
   checked(error);
   return (data?.content ?? {}) as HomeContent;
 }
-async function writePart(part: "business" | "home", content: object) {
+async function writePart(part: Part, content: object) {
   const { error } = await db().from("site").upsert({ part, content });
+  if ((error as Problem)?.code === "23514") throw new NotReady(); // this part came with a later migration
   checked(error);
 }
 
@@ -63,6 +65,21 @@ export async function saveBusiness(input: Record<string, unknown>): Promise<Erro
 }
 
 const reachable = (c: Content) => !!(c.email || c.phone || c.whatsapp || c.address);
+
+/** The offer bar and the trust strip. */
+export async function getTop(): Promise<Content> {
+  const { data, error } = await db().rpc("shop_site");
+  checked(error);
+  if (!data.top) throw new NotReady(); // 0017 did not run
+  return Object.keys(data.top).length ? data.top : TOP_START;
+}
+
+export async function saveTop(input: Record<string, unknown>): Promise<Errors | undefined> {
+  const { content, errors } = parseTop(input, ours);
+  if (Object.keys(errors).length) return errors;
+  // Both switches are always kept: an empty row would bring the texts of the start back.
+  await writePart("top", { offer_on: "", trust_on: "", ...content });
+}
 
 export type Picked = { id: string; name: string; note: string; image: string };
 type Found = { id: string; name: string; image: string; visible: boolean; brands: { name: string; active: boolean } | null };
@@ -80,48 +97,42 @@ export async function findPicks(q: string): Promise<Picked[]> {
   return (data as unknown as Found[]).map(asPicked);
 }
 
-export type HomeForm = { values: Content; featured: Featured; picks: Picked[]; categories: string[]; collections: { id: string; name: string }[] };
+export type HomeForm = { values: Content; tabs: TabPicks; picks: Picked[]; categories: string[] };
+
+/** The round pictures: one for each category, and for gift sets, what is new and the sale. */
+async function circles() {
+  const { data, error } = await db().from("categories").select("name").order("position").order("name");
+  check(error);
+  return [...data!.map((c) => c.name as string), GIFTS, NEW_IN, SALE];
+}
 
 export async function getHome(): Promise<HomeForm> {
-  const [content, categories, collections] = await Promise.all([
-    readPart("home"),
-    db().from("categories").select("name").order("position").order("name"),
-    db().from("collections").select("id, name").order("position").order("name"),
-  ]);
-  check(categories.error ?? collections.error);
-  const { featured_products: ids = [], featured_collection = "", category_pictures = {}, ...values } = content;
+  const [content, categories] = await Promise.all([readPart("home"), circles()]);
+  const { tabs, category_pictures = {}, ...values } = content;
+  const chosen = readPicks(tabs);
+  const ids = [...new Set(Object.values(chosen).flat())];
   const { data, error } = ids.length ? await db().from("products").select(PICKED).in("id", ids) : { data: [], error: null };
   check(error);
-  const found = (data as unknown as Found[]).map(asPicked);
-  const picks = ids.flatMap((id) => found.find((p) => p.id === id) ?? []); // one that was deleted is gone here too
+  const picks = (data as unknown as Found[]).map(asPicked);
+  const left = (list: string[]) => list.filter((id) => picks.some((p) => p.id === id)); // one that was deleted is gone here too
   return {
     values: { ...values, ...Object.fromEntries(Object.entries(category_pictures).map(([name, link]) => [categoryField(name, "").key, link])) },
-    featured: { products: picks.map((p) => p.id), collection: featured_collection },
+    tabs: { new: left(chosen.new), offers: left(chosen.offers), best: left(chosen.best) },
     picks,
-    categories: categories.data!.map((c) => c.name as string),
-    collections: collections.data!.map((c) => ({ id: String(c.id), name: c.name as string })),
+    categories,
   };
 }
 
-export async function saveHome(input: Record<string, unknown>, featured: Featured): Promise<Errors | undefined> {
-  const { data, error } = await db().from("categories").select("name");
-  check(error);
-  const names = data!.map((c) => c.name as string);
-  const { content, errors } = parseSite([...HOME.flatMap((s) => s.fields), FEATURED_TITLE], input, ours);
+export async function saveHome(input: Record<string, unknown>, tabs: TabPicks): Promise<Errors | undefined> {
+  const names = await circles();
+  const { content, errors } = parseHome(input, ours);
   const pictures = parseSite(names.map((n) => categoryField(n, n)), input, ours);
-  const products = [...new Set(featured.products)];
-  if (products.length > MAX_FEATURED) errors.featured = `At most ${MAX_FEATURED} products.`;
-  if (featured.collection) {
-    const found = await db().from("collections").select("id").eq("id", featured.collection);
-    check(found.error);
-    if (!found.data!.length) errors.featured = "This collection is no longer in the list. Choose another one.";
-  }
+  for (const { key } of TABS) if (tabs[key].length > MAX_PICKS) errors[key] = `At most ${MAX_PICKS} products.`;
   Object.assign(errors, pictures.errors);
   if (Object.keys(errors).length) return errors;
   await writePart("home", {
     ...content,
-    ...(products.length && { featured_products: products }),
-    ...(featured.collection && !products.length && { featured_collection: featured.collection }),
+    tabs,
     category_pictures: Object.fromEntries(names.flatMap((n) => (pictures.content[categoryField(n, n).key] ? [[n, pictures.content[categoryField(n, n).key]]] : []))),
   });
 }
@@ -151,7 +162,7 @@ export async function savePage(slug: PageSlug, input: Record<string, unknown>): 
 
 // Banners ---------------------------------------------------------------------------------------------
 
-const COLUMNS = "id, title, text, link, button, image_wide, image_tall, image_alt, active, starts_on, ends_on, position";
+const COLUMNS = "id, label, title, text, link, button, image_wide, image_tall, image_alt, active, starts_on, ends_on, position";
 const noBanner = () => new ListError("This banner was deleted in the meantime.");
 
 /** In the order in which the shop chooses. */

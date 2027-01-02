@@ -7,7 +7,7 @@ export function Price({ price, was, times = 1 }: { price: number; was: number | 
       {was !== null && (
         <>
           <span className="sr-only">Was </span>
-          <s className="mr-[0.4em] text-[0.8em] opacity-70">{money(was * times)}</s>
+          <s className="mr-[0.4em] text-[0.8em] font-normal text-muted-foreground">{money(was * times)}</s>
           <span className="sr-only">, now </span>
         </>
       )}

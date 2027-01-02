@@ -17,7 +17,7 @@ type Cart = {
   limits?: Limits;
   ready: boolean; // the saved bag is read
   setOpen: (open: boolean) => void;
-  add: (product: Product, ml: number, units: number) => void;
+  add: (product: Product, ml: number, units: number, qty?: number) => void; // never more than there are
   setQty: (line: CartLine, qty: number) => void;
   sync: (products: Product[], quiet?: boolean) => void; // quiet: does not open the bag
   dismiss: () => void;
@@ -94,7 +94,7 @@ export const useCart = create<Cart>()(
       selling: false,
       ready: false,
       setOpen: (open) => set({ open }),
-      add: (product, ml, units) =>
+      add: (product, ml, units, qty = 1) =>
         set((s) => {
           const size = product.sizes.find((z) => z.ml === ml && z.units === units);
           const stock = size ? maxQty(size) : 0;
@@ -105,8 +105,8 @@ export const useCart = create<Cart>()(
             open: true,
             known,
             lines: line
-              ? s.lines.map((l) => (l === line ? { ...l, qty: l.qty + 1 } : l))
-              : [...s.lines, { slug: product.slug, name: product.name, ml, units, qty: 1 }],
+              ? s.lines.map((l) => (l === line ? { ...l, qty: Math.min(stock, l.qty + qty) } : l))
+              : [...s.lines, { slug: product.slug, name: product.name, ml, units, qty: Math.min(stock, qty) }],
           };
         }),
       setQty: ({ slug, ml, units }, qty) =>

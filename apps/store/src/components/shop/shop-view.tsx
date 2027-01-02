@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import type { Choice, Facets, Place } from "@perfume/shared/server";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -10,7 +9,8 @@ import { Photo } from "@/components/product/photo";
 import { ProductCard } from "@/components/product/product-card";
 import { categoryLabel, GENDER, type Product } from "@/data/products";
 import type { NoResults } from "@/lib/catalog";
-import { countFilters, noFilters, several, shopHref, sorts, type Filters, type Several } from "./filters";
+import { inOrder } from "@/lib/menu";
+import { countFilters, noFilters, several, shopHref, sorts, type Filters, type ListPage, type Several } from "./filters";
 import { Nothing } from "./no-results";
 import { Pages } from "./pages";
 
@@ -37,7 +37,7 @@ function Group({ title, choices, on, pick, label = (name) => name, children }: G
       <div className="flex flex-wrap gap-2">
         {choices.map(({ name, count }) => (
           <button key={name} type="button" className="chip !min-h-10 !px-4 text-left" aria-pressed={on(name)} onClick={() => pick(name)}>
-            {label(name)} <span className="ml-1 font-normal tracking-normal text-muted-foreground">{count}</span>
+            {label(name)} <span className="ml-1 font-normal text-muted-foreground">{count}</span>
           </button>
         ))}
       </div>
@@ -46,6 +46,9 @@ function Group({ title, choices, on, pick, label = (name) => name, children }: G
 }
 
 type Props = {
+  list: ListPage;
+  head?: React.ReactNode; // in place of the heading
+  foot?: React.ReactNode; // under the products
   products: Product[];
   total: number;
   facets?: Facets; // missing when they could not be read: then there is no filter panel, only the list
@@ -56,7 +59,7 @@ type Props = {
 };
 
 /** The filters live in the address, and the server fetches only the page being shown. */
-export function ShopView({ products: shown, total, facets: read, pages, filters: current, place, help }: Props) {
+export function ShopView({ list, head, foot, products: shown, total, facets: read, pages, filters: current, place, help }: Props) {
   const router = useRouter();
   const [busy, start] = useTransition();
   // What was just clicked counts at once, so that the next click adds to it before the server has answered.
@@ -67,51 +70,41 @@ export function ShopView({ products: shown, total, facets: read, pages, filters:
     const next = { ...filters, page: 1, ...change };
     start(() => {
       setFilters(next);
-      router.replace(shopHref(next), { scroll });
+      router.replace(shopHref(next, list), { scroll });
     });
   };
 
-  // The search box keeps its own text and updates the address shortly after typing stops.
-  const [text, setText] = useState(filters.q);
-  const [seen, setSeen] = useState(filters.q);
-  if (filters.q !== seen) {
-    setSeen(filters.q);
-    if (filters.q !== text) setText(filters.q);
-  }
-  useEffect(() => {
-    if (text === filters.q) return;
-    const timer = setTimeout(() => go({ q: text }), 300);
-    return () => clearTimeout(timer);
-  });
-
   const [noteText, setNoteText] = useState("");
   const clear = () => {
-    setText("");
     setNoteText("");
-    go({ q: "", ...noFilters });
+    go({ q: "", ...noFilters, ...list.own });
   };
 
   // What is narrowing the list, each with the change that removes it.
   const chosen: [string, Partial<Filters>][] = [];
   if (filters.q) chosen.push([`“${filters.q}”`, { q: "" }]);
-  if (brand) chosen.push([brand, { brand: "" }]);
+  const own = list.own ?? {};
+  if (brand && !("brand" in own)) chosen.push([brand, { brand: "" }]);
   if (category && !read) chosen.push([categoryLabel(category), { category: "" }]); // otherwise it is in the row of categories
   for (const key of several) {
+    if (key in own) continue;
     for (const name of filters[key]) chosen.push([name, { [key]: toggle(filters[key], name) }]);
   }
   for (const ml of filters.ml) chosen.push([`${ml} ml`, { ml: toggle(filters.ml, ml) }]);
   if (max) chosen.push([`Up to £${max}`, { max: null }]);
   if (filters.inStock) chosen.push(["In stock", { inStock: false }]);
-  const active = countFilters(filters);
+  const active = countFilters(filters, list);
 
   const facets = read ?? NO_FACETS;
-  const brands = withChosen(facets.brands, [brand]);
-  const categories = read ? withChosen(facets.categories, [category]) : [];
+  const brands = "brand" in own ? [] : withChosen(facets.brands, [brand]);
+  const all = read ? withChosen(facets.categories, [category]) : [];
+  const categories = inOrder(all.map((c) => c.name)).map((name) => all.find((c) => c.name === name)!); // as in the menu
   const wanted = noteText.trim().toLowerCase();
   const notes = withChosen(facets.notes, filters.notes);
   const shownNotes = wanted ? notes.filter((n) => n.name.toLowerCase().includes(wanted)).slice(0, TOP_NOTES * 2) : notes.filter((n, i) => i < TOP_NOTES || filters.notes.includes(n.name));
   const collection = filters.collections.length === 1 ? facets.collections.find((c) => c.name === filters.collections[0]) : undefined;
   // What the page is about: a collection, or a place.
+  const title = filters.q ? `Results for “${filters.q}”` : brand || categoryLabel(category) || list.title;
   const about = collection ? { ...collection, culture: "" } : place;
   const ofGender = (c: Choice) => GENDER.includes(c.name);
   const pickCategory = { on: (c: string) => category === c, pick: (c: string) => go({ category: category === c ? "" : c }), label: categoryLabel };
@@ -129,23 +122,25 @@ export function ShopView({ products: shown, total, facets: read, pages, filters:
   );
 
   return (
-    <div className="pt-18">
-      <header className="shell flex flex-wrap items-center gap-6 py-8 md:gap-10 md:py-12">
-        {about?.image && <Photo src={about.image} alt="" sizes="160px" className="size-28 shrink-0 rounded-2xl md:size-40" />}
-        <div className="max-w-2xl">
-          <h1 className="type-h1">{about?.name || brand || categoryLabel(category) || "All perfumes"}</h1>
-          {about?.description && <p className="mt-3 whitespace-pre-line text-muted-foreground">{about.description}</p>}
-          {about?.culture && <p className="mt-3 whitespace-pre-line text-muted-foreground">{about.culture}</p>}
-        </div>
-      </header>
+    <div>
+      {head ?? (
+        <header className="shell flex flex-wrap items-center gap-6 pt-6 pb-5 md:gap-10 md:pt-10 md:pb-8">
+          {about?.image && <Photo src={about.image} alt="" sizes="160px" className="size-28 shrink-0 md:size-40" />}
+          <div className="max-w-2xl">
+            <h1 className="type-h1">{list.path === "/shop" ? about?.name || title : list.title}</h1>
+            {about?.description && <p className="mt-3 whitespace-pre-line text-muted-foreground">{about.description}</p>}
+            {about?.culture && <p className="mt-3 whitespace-pre-line text-muted-foreground">{about.culture}</p>}
+          </div>
+        </header>
+      )}
 
-      <div className="sticky top-18 z-20 border-y bg-background">
+      <div className="sticky top-(--head) z-20 border-y bg-background">
         <div className="shell flex flex-wrap items-center gap-2 py-3">
           {read && <Sheet>
             <SheetTrigger className="chip flex items-center gap-2">
               <SlidersHorizontal className="size-4" /> Filter{active > 0 && ` (${active})`}
             </SheetTrigger>
-            <SheetContent side="left" className="gap-0 rounded-r-2xl bg-background">
+            <SheetContent side="left" className="gap-0 bg-background">
               <div className="flex-1 overflow-y-auto p-6">
                 <SheetTitle className="type-h2">Filter</SheetTitle>
                 <SheetDescription className="type-small mb-4">{total} {total === 1 ? "perfume matches" : "perfumes match"}</SheetDescription>
@@ -166,7 +161,7 @@ export function ShopView({ products: shown, total, facets: read, pages, filters:
                 <Group title="Collection" {...choice("collections")} />
                 <Group title="Price" choices={withChosen(facets.max, [max ?? ""])} on={(p) => max === Number(p)} pick={(p) => go({ max: max === Number(p) ? null : Number(p) })} label={(p) => `Up to £${p}`} />
                 <Group title="Size" choices={withChosen(facets.ml, filters.ml)} on={(ml) => filters.ml.includes(Number(ml))} pick={(ml) => go({ ml: toggle(filters.ml, Number(ml)) })} label={(ml) => `${ml} ml`} />
-                <Group title="Product type" {...choice("types")} />
+                {!("types" in own) && <Group title="Product type" {...choice("types")} />}
                 <Group title="Concentration" {...choice("concentrations")} />
                 <Group title="Fragrance family" {...choice("families")} />
                 <Group title="Notes" {...choice("notes")}>
@@ -191,14 +186,10 @@ export function ShopView({ products: shown, total, facets: read, pages, filters:
               </div>
             </SheetContent>
           </Sheet>}
-          {read && brandSelect("chip hidden w-44 min-w-0 bg-background text-center md:block")}
-          <select value={sort} onChange={(e) => go({ sort: e.target.value as keyof typeof sorts })} aria-label="Sort by" className="chip ml-auto min-w-0 bg-background text-center max-sm:flex-1 max-sm:px-3">
+          {brands.length > 0 && brandSelect("chip hidden w-44 min-w-0 bg-background md:block")}
+          <select value={sort} onChange={(e) => go({ sort: e.target.value as keyof typeof sorts })} aria-label="Sort by" className="chip ml-auto min-w-0 bg-background max-sm:flex-1 max-sm:px-3">
             {Object.entries(sorts).map(([value, label]) => <option key={value} value={value}>{value === "newest" && filters.q ? "Best match" : label}</option>)}
           </select>
-          <label className="field flex w-full items-center gap-2 sm:w-60">
-            <Search className="size-4 shrink-0" />
-            <input value={text} maxLength={80} onChange={(e) => setText(e.target.value)} placeholder="Name, brand or note" aria-label="Search by name, brand, place, family or note" className="w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground" />
-          </label>
         </div>
       </div>
 
@@ -212,36 +203,31 @@ export function ShopView({ products: shown, total, facets: read, pages, filters:
         </nav>
       )}
 
-      <div className={`shell pt-5 pb-16 transition-opacity md:pb-24 ${busy ? "opacity-60" : ""}`}>
+      <div className={`shell pt-5 pb-10 md:pb-14 ${busy ? "opacity-60" : ""}`}>
         <div className="mb-6 flex flex-wrap items-center gap-2">
           <p className="type-small mr-2 text-muted-foreground" aria-live="polite">{total} {total === 1 ? "perfume" : "perfumes"}</p>
           {chosen.map(([label, change]) => (
-            <button key={`${Object.keys(change)[0]}-${label}`} type="button" aria-label={`Remove ${label}`} className="type-small flex cursor-pointer items-center gap-1.5 rounded-full bg-blush px-3 py-1" onClick={() => { if ("q" in change) setText(""); go(change); }}>
+            <button key={`${Object.keys(change)[0]}-${label}`} type="button" aria-label={`Remove ${label}`} className="type-small flex cursor-pointer items-center gap-1.5 bg-soft px-3 py-1" onClick={() => go(change)}>
               {label} <X className="size-3.5" />
             </button>
           ))}
         </div>
         {shown.length ? (
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 xl:grid-cols-4">
-            <AnimatePresence mode="popLayout" initial={false}>
-              {shown.map((p) => (
-                <motion.li key={p.slug} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
-                  <ProductCard product={p} section="shop" />
-                </motion.li>
-              ))}
-            </AnimatePresence>
+          <ul className="grid grid-cols-2 gap-3 md:gap-5 md:grid-cols-3 xl:grid-cols-4">
+            {shown.map((p) => <li key={p.slug}><ProductCard product={p} /></li>)}
           </ul>
         ) : (
           <Nothing
             q={current.q}
             help={help ?? { close: [], unfiltered: 0 }}
-            filtered={countFilters(current) > 0}
-            onSearch={(q) => { setText(q); go({ q }); }}
+            filtered={countFilters(current, list) > 0}
+            onSearch={(q) => go({ q })}
             onClear={clear}
-            onUnfilter={() => go(noFilters)}
+            onUnfilter={() => go({ ...noFilters, ...list.own })}
           />
         )}
-        <Pages page={page} pages={pages} href={(n) => shopHref({ ...filters, page: n })} onGo={(n) => go({ page: n }, true)} />
+        <Pages page={page} pages={pages} href={(n) => shopHref({ ...filters, page: n }, list)} onGo={(n) => go({ page: n }, true)} />
+        {foot}
       </div>
     </div>
   );

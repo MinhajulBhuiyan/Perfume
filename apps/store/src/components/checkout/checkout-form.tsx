@@ -177,9 +177,9 @@ export function CheckoutForm({ limits, methods, vatRate, accounts, account, back
       className="grid items-start gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-16"
     >
       <div className="space-y-12">
-        {back && !wrong.length && !marked && <p role="status" className="type-small rounded-2xl bg-blush p-4">The payment was cancelled. No money was taken. Your bag is still here.</p>}
+        {back && !wrong.length && !marked && <p role="status" className="type-small bg-soft p-4">The payment was cancelled. No money was taken. Your bag is still here.</p>}
         {(wrong.length > 0 || marked || notices.length > 0) && (
-          <div ref={alert} tabIndex={-1} role="alert" className="type-small rounded-2xl bg-blush p-4">
+          <div ref={alert} tabIndex={-1} role="alert" className="type-small bg-soft p-4">
             <ul className="space-y-2">
               {wrong.map((text) => <li key={text}>{text}</li>)}
               {marked && <li>Please correct the fields marked below.</li>}
@@ -234,7 +234,7 @@ export function CheckoutForm({ limits, methods, vatRate, accounts, account, back
           <legend className="type-h3 mb-5">Delivery</legend>
           <div className="space-y-3">
             {methods.map((m) => (
-              <label key={m.id} className="flex cursor-pointer items-center gap-4 rounded-2xl border p-4 has-checked:border-foreground has-checked:bg-blush">
+              <label key={m.id} className="flex cursor-pointer items-center gap-4 border p-4 has-checked:border-foreground has-checked:bg-soft">
                 <input type="radio" name="delivery" value={m.id} checked={way?.id === m.id} onChange={(e) => { setPicked(e.target.value); set("delivery", ""); }} className="size-5 shrink-0 accent-primary" />
                 <span className="flex-1">
                   <span className="block font-medium">{m.name}</span>
@@ -244,16 +244,16 @@ export function CheckoutForm({ limits, methods, vatRate, accounts, account, back
               </label>
             ))}
           </div>
-          {errors.delivery && <p id="delivery-error" className="type-small mt-1.5 font-medium text-primary">{errors.delivery}</p>}
+          {errors.delivery && <p id="delivery-error" className="type-small mt-1.5 font-semibold">{errors.delivery}</p>}
         </fieldset>
       </div>
 
-      <section aria-labelledby="summary" className="rounded-2xl border p-6 lg:sticky lg:top-24">
+      <section aria-labelledby="summary" className="border p-6 lg:sticky lg:top-[calc(var(--head)+1.5rem)]">
         <h2 id="summary" className="type-h3 mb-2">Your order</h2>
         <ul>
           {live.map((i) => (
             <li key={`${i.slug}-${sizeLabel(i)}`} className="flex gap-4 border-b py-4">
-              <ProductPhoto product={i.product} sizes="64px" className="aspect-square w-16 shrink-0 self-start overflow-hidden rounded-xl" />
+              <ProductPhoto product={i.product} sizes="64px" className="aspect-square w-16 shrink-0 self-start overflow-hidden" />
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{shortName(i.product)}</p>
                 <p className="type-small text-muted-foreground">{i.product.brand && `${i.product.brand} · `}{sizeLabel(i)}{(i.units ?? 1) > 1 && ` · ${packName(i.product, i)}`}</p>
@@ -270,8 +270,8 @@ export function CheckoutForm({ limits, methods, vatRate, accounts, account, back
           <input type="checkbox" name="terms" checked={terms} onChange={(e) => { setTerms(e.target.checked); clear("terms"); }} aria-invalid={!!errors.terms} aria-describedby={errors.terms ? "terms-error" : undefined} className="size-5 shrink-0 accent-primary" />
           <span>I accept the <a href="/terms" target="_blank" className="link font-medium">Terms</a> and <a href="/returns" target="_blank" className="link font-medium">Returns policy</a></span>
         </label>
-        {errors.terms && <p id="terms-error" className="type-small mt-1.5 font-medium text-primary">{errors.terms}</p>}
-        {over && <p role="alert" className="type-small mt-6 rounded-2xl bg-blush p-4">{over}</p>}
+        {errors.terms && <p id="terms-error" className="type-small mt-1.5 font-semibold">{errors.terms}</p>}
+        {over && <p role="alert" className="type-small mt-6 bg-soft p-4">{over}</p>}
         <button type="submit" disabled={busy || !!over} className="btn btn-solid mt-6 w-full disabled:cursor-default disabled:opacity-60">{busy ? "One moment…" : delivery === undefined ? "Pay by card" : `Pay ${money(total)}`}</button>
         <p className="type-small mt-3 text-center text-muted-foreground">You pay on the safe page of Stripe, by card, Apple Pay or Google Pay.</p>
       </section>

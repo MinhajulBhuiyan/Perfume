@@ -2,8 +2,8 @@
 // Every action here checks the session itself: they can be called without using the pages.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { findPicks, ListError, removeBanner, saveBanner, saveBusiness, saveBusinessForm, saveHome, savePage, switchBanner, type Picked } from "@perfume/shared/server";
-import { isPage, type Errors, type Featured } from "@perfume/shared/site";
+import { findPicks, ListError, removeBanner, saveBanner, saveBusiness, saveBusinessForm, saveHome, savePage, saveTop, switchBanner, type Picked } from "@perfume/shared/server";
+import { isPage, readPicks, type Errors, type TabPicks } from "@perfume/shared/site";
 import { requireSession } from "./session";
 
 const OLD = { form: "This page is out of date. Reload it." };
@@ -29,17 +29,22 @@ export async function saveWebsite(values: Typed) {
   return change(() => saveBusiness(typed(values)));
 }
 
+/** The offer bar and the trust strip. */
+export async function saveTopPage(values: Typed) {
+  await requireSession();
+  return change(() => saveTop(typed(values)));
+}
+
 /** The page "Business and invoices". */
 export async function saveBusinessPage(values: Typed) {
   await requireSession();
   return change(() => saveBusinessForm(typed(values)));
 }
 
-export async function saveHomePage(values: Typed, featured?: Featured) {
+export async function saveHomePage(values: Typed, tabs?: TabPicks) {
   await requireSession();
-  const { products, collection } = typed(featured);
-  if (!Array.isArray(products) || products.length > 50 || !products.every((p) => typeof p === "string") || !(collection === "" || isId(collection))) return OLD;
-  return change(() => saveHome(typed(values), { products, collection }));
+  if (!tabs) return OLD; // a page from before the tabs
+  return change(() => saveHome(typed(values), readPicks(tabs)));
 }
 
 /** Products to choose from. Undefined when the database could not be reached. */

@@ -109,14 +109,15 @@ Then register once with a real address, and choose a new password once. The emai
 If no emails arrive: a new password for the Google account ends the app password, so make a new one and put it in Supabase. The server log of the shop says "an email was not sent" when the limit is reached.
 
 ## Comparison
-Customers choose up to 4 perfumes with "Compare" and see them side by side on `/compare`. The choice stays in their own browser (`apps/store/src/lib/compare.ts`), also with an account. Prices and details are read again each time. A row that is empty for every chosen perfume is not shown, so fill in the details in the operator panel. The country of origin is the perfume's own, never that of its brand. The ORVEL section has no such button.
+Customers choose up to 4 perfumes with "Compare" and see them side by side on `/compare`. The choice stays in their own browser (`apps/store/src/lib/compare.ts`), also with an account. Prices and details are read again each time. A row that is empty for every chosen perfume is not shown, so fill in the details in the operator panel. The country of origin is the perfume's own, never that of its brand.
 
 ## The owner's own texts and pictures
 In the operator panel: Website settings, Home page, Banners and Information pages. What they can hold, how it is checked and what the shop shows while it is empty: `packages/shared/src/site.ts`. They need `supabase/migrations/0014_website.sql`. Without it the panel says so, and the shop looks as it did before.
 
 - **Website settings**: name, slogan, contact details and social media. What is empty is not shown. The name in the emails of accounts is not changed by this: it is in Supabase
-- **Home page**: an empty field keeps the original. The featured row is not there until products or a collection are chosen; a product that is hidden is left out of it. The ORVEL section is not editable
-- **Banners**: off until they are turned on. One at a time, under the main picture: the first in the order that is on and in its days. Both days are included, in UK time
+- **Offer bar and trust strip**: both off until they are turned on, on every page of the shop. They need `supabase/migrations/0017_shop_front.sql`; without it the shop leaves them out and the panel says so
+- **Home page**: the three tabs (New in, Offers, Best sellers), the round pictures, two adverts and two headings. A tab without a choice fills itself; what it then shows is said in the panel. A section without anything in it is not in the shop. Offers and Best sellers fill themselves only after `supabase/migrations/0017_shop_front.sql`
+- **Banners**: the big pictures at the top of the home page. Off until they are turned on. All that are on and in their days are shown, at most six, in the owner's order. Both days are included, in UK time. They do not move by themselves. The panel needs `supabase/migrations/0017_shop_front.sql`
 - **Information pages**: `/about`, `/contact`, `/delivery`, `/returns`, `/faq`, `/privacy` and `/terms`. All start as a draft with [blanks]. The database refuses to publish a page with a blank, and the public key cannot read a draft. Only published pages are in the footer and in `/sitemap.xml`
 - **Texts are never code**: links must start with `/`, `https://`, `http://` or `mailto:`, and the shop checks everything again when it reads it
 - **Pictures** of the whole panel are made smaller in the browser and sent to the panel, which reads the file itself before it keeps it: a real JPG, PNG or WebP, at most 4 MB, and large enough for its place (`packages/shared/src/picture.ts`). A replaced picture stays in the storage
@@ -150,7 +151,7 @@ In the operator panel: Bulk edit, Import and export, Missing information and Cha
 - "For Him" and "For Her" in the database are shown as "Men" and "Women": `packages/shared/src/products.ts`
 - Formatted texts (bold, lists, links, pictures): only safe parts are kept, see `packages/shared/src/rich.ts`. A plain copy is saved too
 - Shop name, slogan, WhatsApp number (the button is hidden while it is empty), home page and information pages: in the operator panel. The original texts: `packages/shared/src/site.ts`
-- Colours, type scale and buttons: `apps/store/src/app/globals.css`; fonts: `apps/store/src/app/layout.tsx`. The ORVEL section keeps its own in `apps/store/src/components/orvel`
-- Original home page photo: `apps/store/public/images`, with its source in `apps/store/IMAGE_CREDITS.md`
+- Colours, type scale and buttons: `apps/store/src/app/globals.css`; fonts: `apps/store/src/app/layout.tsx`. The sections of the home page: `apps/store/src/components/home`. The links of the menu: `apps/store/src/lib/menu.ts`
+- Picture of a shared link: `apps/store/public/images/social.jpg` (only the name of the shop)
 
 Not included: PayPal, Klarna, emails about the status of an order, coupons, wishlist, reviews, loyalty points and a contact form.

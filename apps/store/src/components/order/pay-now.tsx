@@ -20,7 +20,7 @@ export function PayNow({ orderKey }: { orderKey: string }) {
     });
   return (
     <div className="mt-6">
-      {problem && <p role="alert" className="type-small mb-4 max-w-2xl rounded-2xl bg-blush p-4">{problem}</p>}
+      {problem && <p role="alert" className="type-small mb-4 max-w-2xl bg-soft p-4">{problem}</p>}
       <div className="flex flex-wrap items-center gap-5">
         <button type="button" disabled={busy} onClick={pay} className="btn btn-solid disabled:cursor-default disabled:opacity-60">{busy ? "One moment…" : "Pay now"}</button>
         {/* Not a Link: it must not be opened before somebody presses it. */}

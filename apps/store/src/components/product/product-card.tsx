@@ -1,55 +1,41 @@
 "use client";
 
-import { ViewTransition } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
-import { BACKORDER, canBuy, inStock, mainSize, packName, shortName, sizeLabel, whyNot, type Product } from "@/data/products";
-import { useCart } from "@/lib/cart";
 import { CompareButton } from "@/components/compare/compare-button";
+import { BACKORDER, canBuy, inStock, mainSize, money, packName, shortName, sizeLabel, whyNot, type Product } from "@/data/products";
+import { useCart } from "@/lib/cart";
 import { ProductPhoto } from "./photo";
 import { Price } from "./price";
-import { photoName, rememberCard } from "./photo-name";
 
-/** section: a name for the list this card is in, unique on the page. */
-export function ProductCard({ product, section }: { product: Product; section: string }) {
+/** A product in a list. Every line has its own place, so that all cards of a list are equally high. */
+export function ProductCard({ product }: { product: Product }) {
   const add = useCart((s) => s.add);
   const size = mainSize(product);
   const one = product.sizes.length === 1;
   const href = `/product/${product.slug}`;
   const labels = [product.newArrival && "New", product.popular && "Popular"].filter(Boolean) as string[];
-  const button = "btn btn-line mt-3 !min-h-10 w-full !px-2 !tracking-wider";
+  const notes = size
+    ? [size.was !== null && <span key="save" className="text-sale">{one ? "" : "Up to "}Save {money(size.was - size.price)}</span>, size.units > 1 && one && <span key="pack">for the {packName(product, size)}</span>, one && canBuy(size) && !inStock(size) && <span key="back" className="text-muted-foreground">{BACKORDER}</span>].filter(Boolean)
+    : [];
   return (
-    <article className="group flex h-full flex-col">
-      <Link href={href} onClick={() => rememberCard({ section, slug: product.slug, image: product.image })} aria-label={product.name} className="relative block">
-        <ViewTransition name={photoName(product.slug, section)} share="morph" default="none">
-          <div>
-            <ProductPhoto product={product} sizes="(min-width: 1024px) 25vw, 50vw" className="aspect-square w-full overflow-hidden rounded-2xl" imageClassName="group-hover:scale-[1.04]" />
-          </div>
-        </ViewTransition>
-        {labels.length > 0 && (
-          <span className="absolute top-3 left-3 flex gap-1">
-            {labels.map((l) => <span key={l} className="type-label rounded-full bg-blush px-3 py-1">{l}</span>)}
-          </span>
-        )}
-      </Link>
-      <Link href={href} onClick={() => rememberCard({ section, slug: product.slug, image: product.image })} className="flex flex-1 flex-col pt-3">
-        <span className="type-small text-muted-foreground">{product.brand}</span>
-        <span className="type-h3 line-clamp-2 !text-xl"><span className="link">{shortName(product)}</span></span>
-        <span className="type-small mt-auto pt-1">
-          {size && <>{!one && "From "}<Price price={size.price} was={size.was} /></>}
-          {one && size && <span className="text-muted-foreground"> · {sizeLabel(size)}</span>}
-          {one && size && size.units > 1 && <span className="block font-medium text-primary">Price for the {packName(product, size)}</span>}
-          {one && size && canBuy(size) && !inStock(size) && <span className="block text-muted-foreground">{BACKORDER}</span>}
-        </span>
+    <article className="group relative flex h-full flex-col border bg-background p-3 text-center md:p-5">
+      <Link href={href} className="flex flex-1 flex-col">
+        <ProductPhoto product={product} sizes="(min-width: 1024px) 22vw, 45vw" className="aspect-[6/5] w-full" />
+        <span className="mt-3 block truncate text-xs tracking-[0.12em] text-muted-foreground uppercase">{product.brand || " "}</span>
+        <span className="link mt-1 line-clamp-2 min-h-[2.7em] text-[0.9375rem] leading-[1.35] font-semibold md:text-base">{shortName(product)}</span>
+        <span className="mt-1 block text-[0.8125rem] text-muted-foreground">{one && size ? sizeLabel(size) : `${product.sizes.length} sizes`}</span>
+        <span className="mt-1 block text-base font-semibold md:text-lg">{size && <>{!one && "From "}<Price price={size.price} was={size.was} /></>}</span>
+        <span className="mt-0.5 mb-2 block min-h-5 text-[0.8125rem] leading-5 font-medium">{notes.map((n, i) => <span key={i}>{i > 0 && " · "}{n}</span>)}</span>
       </Link>
       {!one || !size ? (
-        <Link href={href} onClick={() => rememberCard({ section, slug: product.slug, image: product.image })} className={button}>Choose size</Link>
+        <Link href={href} className="btn btn-solid w-full !px-2">Choose size</Link>
       ) : (
-        <button type="button" disabled={!canBuy(size)} onClick={() => add(product, size.ml, size.units)} aria-label={`Add ${product.name} to cart`} className={`${button} disabled:cursor-default disabled:opacity-50`}>
-          {canBuy(size) ? <><Plus className="size-4" /> Add</> : whyNot(size)}
+        <button type="button" disabled={!canBuy(size)} onClick={() => add(product, size.ml, size.units)} aria-label={canBuy(size) ? `Add to bag: ${product.name}` : undefined} className="btn btn-solid w-full !px-2 disabled:cursor-default disabled:opacity-50">
+          {canBuy(size) ? "Add to bag" : whyNot(size)}
         </button>
       )}
-      <CompareButton product={product} className="mt-1" />
+      {labels.length > 0 && <span className="absolute top-0 left-0 flex">{labels.map((l) => <span key={l} className="bg-foreground px-2 py-1 text-xs font-medium text-background">{l}</span>)}</span>}
+      <CompareButton product={product} small />
     </article>
   );
 }

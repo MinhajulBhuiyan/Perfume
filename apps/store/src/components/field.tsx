@@ -17,7 +17,7 @@ export function Field({ id, label, value, onChange, error, hint, type = "text", 
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
         className="field w-full"
       />
-      {error ? <p id={`${id}-error`} className="type-small mt-1.5 font-medium text-primary">{error}</p> : hint && <p id={`${id}-hint`} className="type-small mt-1.5 text-muted-foreground">{hint}</p>}
+      {error ? <p id={`${id}-error`} className="type-small mt-1.5 font-semibold">{error}</p> : hint && <p id={`${id}-hint`} className="type-small mt-1.5 text-muted-foreground">{hint}</p>}
     </div>
   );
 }

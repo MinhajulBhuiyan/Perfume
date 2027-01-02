@@ -1,53 +1,39 @@
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
-import { waNumber, type Site } from "@perfume/shared/site";
+import { waNumber, type PageSlug, type Site } from "@perfume/shared/site";
 import { contactRows, socialLinks } from "@/components/contact-details";
 import { brand } from "@/config/brand";
-import { categoryLabel } from "@/data/products";
 
-export function Footer({ brands, categories, selling, site }: { brands: number; categories: string[]; selling: boolean; site: Site & { tagline: string } }) {
+const LEFT: PageSlug[] = ["about", "contact", "faq"];
+
+/** selling: checkout is open. Only then does it say how customers can pay. */
+export function Footer({ selling, site }: { selling: boolean; site: Site & { name: string } }) {
   const { business, pages } = site;
   const contact = contactRows(business);
   const social = socialLinks(business);
   const whatsapp = waNumber(business.whatsapp ?? "") || brand.whatsapp;
+  const column = (label: string, links: { href: string; title: string }[]) =>
+    links.length > 0 && (
+      <nav aria-label={label}>
+        <ul className="space-y-2.5">
+          {links.map((l) => <li key={l.href}><Link href={l.href} className="link">{l.title}</Link></li>)}
+        </ul>
+      </nav>
+    );
+  const info = (left: boolean) => pages.filter((p) => LEFT.includes(p.slug) === left).map((p) => ({ href: `/${p.slug}`, title: p.title }));
   return (
     <>
-      <footer className="border-t pt-16 pb-24 md:pt-24">
-        <div className={`shell grid gap-10 ${pages.length ? "md:grid-cols-[2fr_1fr_1fr_1fr]" : "md:grid-cols-[2fr_1fr_1fr]"}`}>
-          <div>
-            <p className="type-h3">{site.tagline}.</p>
-            <p className="type-small mt-4 max-w-sm text-muted-foreground">
-              {brands ? `Perfumes from ${brands} brands. ` : ""}{!selling && "Online checkout is not open yet."}
-            </p>
-            {contact.length > 0 && <ul aria-label="Contact" className="type-small mt-6 space-y-2">{contact.map(({ label, value }) => <li key={label}><span className="sr-only">{label}: </span>{value}</li>)}</ul>}
-            {social.length > 0 && <ul aria-label="Social media" className="type-small mt-6 flex flex-wrap gap-x-5 gap-y-2">{social.map((link) => <li key={link.key}>{link}</li>)}</ul>}
+      <footer className="type-small bg-foreground py-12 text-background max-md:[body:has([data-sticky-buy])_&]:pb-36">
+        <div className="shell flex flex-wrap justify-between gap-x-12 gap-y-10 max-md:flex-col">
+          <div className="max-w-sm">
+            <p className="font-display text-[2rem] leading-none font-semibold">{site.name}</p>
+            {contact.length > 0 && <ul aria-label="Contact" className="mt-6 space-y-2">{contact.map(({ label, value }) => <li key={label}><span className="sr-only">{label}: </span>{value}</li>)}</ul>}
+            {social.length > 0 && <ul aria-label="Social media" className="mt-6 flex flex-wrap gap-x-5 gap-y-2">{social.map((link) => <li key={link.key}>{link}</li>)}</ul>}
           </div>
-          <nav aria-label="Shop">
-            <p className="eyebrow mb-4">Shop</p>
-            <ul className="type-small space-y-3">
-              <li><Link href="/shop" className="link">All perfumes</Link></li>
-              <li><Link href="/brands" className="link">Brands</Link></li>
-              <li><Link href="/shop?max=10" className="link">£10 and under</Link></li>
-            </ul>
-          </nav>
-          {categories.length > 0 && <div>
-            <p className="eyebrow mb-4">For</p>
-            <ul className="type-small space-y-3">
-              {categories.map((c) => (
-                <li key={c}>
-                  <Link href={`/shop?category=${encodeURIComponent(c)}`} className="link">{categoryLabel(c)}</Link>
-                </li>
-              ))}
-            </ul>
-          </div>}
-          {pages.length > 0 && (
-            <nav aria-label="Information">
-              <p className="eyebrow mb-4">Information</p>
-              <ul className="type-small space-y-3">
-                {pages.map((p) => <li key={p.slug}><Link href={`/${p.slug}`} className="link">{p.title}</Link></li>)}
-              </ul>
-            </nav>
-          )}
+          {column("Shop", [{ href: "/shop", title: "All perfumes" }, { href: "/brands", title: "Brands" }])}
+          {column("About us", info(true))}
+          {column("Help", info(false))}
+          <p>{selling ? <>Visa · Mastercard · Amex<br />Apple Pay · Google Pay</> : "Online checkout is not open yet."}</p>
         </div>
       </footer>
       {whatsapp && (
@@ -56,7 +42,7 @@ export function Footer({ brands, categories, selling, site }: { brands: number; 
           target="_blank"
           rel="noreferrer"
           aria-label="Message us on WhatsApp"
-          className="fixed right-4 bottom-4 z-30 grid size-13 place-items-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary-hover max-md:[body:has([data-sticky-buy])_&]:bottom-24 [body:has([data-compare-bar])_&]:bottom-44"
+          className="fixed right-4 bottom-4 z-30 grid size-12 place-items-center border border-background bg-primary text-primary-foreground hover:bg-primary-hover max-md:[body:has([data-sticky-buy])_&]:bottom-24 [body:has([data-compare-bar])_&]:bottom-44"
         >
           <MessageCircle className="size-5" />
         </a>

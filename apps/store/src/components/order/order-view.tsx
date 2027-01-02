@@ -28,12 +28,12 @@ const Address = ({ lines }: { lines: string[] }) => <address className="type-bod
 export function OrderView({ order }: { order: SeenOrder }) {
   return (
     <div className="mt-12 grid items-start gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
-      <section aria-labelledby="items" className="rounded-2xl border p-6">
+      <section aria-labelledby="items" className="border p-6">
         <h2 id="items" className="type-h3 mb-2">What you ordered</h2>
         <ul>
           {order.items.map((i) => (
             <li key={`${i.name}-${sizeLabel(i)}`} className="flex gap-4 border-b py-4">
-              <Photo src={i.image} alt="" sizes="64px" style={{ backgroundColor: "#fff" }} imageClassName="object-contain" className="aspect-square w-16 shrink-0 self-start overflow-hidden rounded-xl" />
+              <Photo src={i.image} alt="" sizes="64px" imageClassName="object-contain" className="aspect-square w-16 shrink-0 self-start overflow-hidden" />
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{i.name}</p>
                 <p className="type-small text-muted-foreground">{i.brand && `${i.brand} · `}{sizeLabel(i)}</p>

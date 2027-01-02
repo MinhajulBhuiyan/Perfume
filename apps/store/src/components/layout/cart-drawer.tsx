@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
 import { Minus, Plus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ProductPhoto } from "@/components/product/photo";
@@ -29,7 +28,7 @@ export function CartDrawer() {
         </div>
         <div className="flex-1 overflow-y-auto px-6">
           {notices.length > 0 && (
-            <div role="alert" className="type-small mt-5 rounded-2xl bg-blush p-4">
+            <div role="alert" className="type-small mt-5 bg-soft p-4">
               <ul className="space-y-2">
                 {notices.map((n, i) => (
                   <li key={i}>{n}</li>
@@ -49,26 +48,18 @@ export function CartDrawer() {
             </div>
           )}
           <ul>
-            <AnimatePresence initial={false}>
               {items.map((i) => (
-                <motion.li
-                  key={`${i.slug}-${sizeLabel(i)}`}
-                  layout
-                  initial={{ opacity: 0, x: 24 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 48 }}
-                  className="flex gap-4 border-b py-5"
-                >
-                  <ProductPhoto product={i.product} sizes="80px" className="aspect-square w-20 shrink-0 self-start overflow-hidden rounded-xl" />
+                <li key={`${i.slug}-${sizeLabel(i)}`} className="flex gap-4 border-b py-5">
+                  <ProductPhoto product={i.product} sizes="80px" className="aspect-square w-20 shrink-0 self-start overflow-hidden" />
                   <div className="flex flex-1 flex-col">
                     <div className="flex justify-between gap-3">
-                      <p className="type-h3 !text-xl">{shortName(i.product)}</p>
+                      <p className="type-name">{shortName(i.product)}</p>
                       {i.size && !i.off && <p><Price price={i.size.price} was={i.size.was} times={i.qty} /></p>}
                     </div>
                     <p className="type-small text-muted-foreground">
                       {i.product.brand && `${i.product.brand} · `}{sizeLabel(i)}{(i.units ?? 1) > 1 && ` · ${packName(i.product, i)}`}{!i.off && i.qty >= i.stock && ` · only ${i.stock} in stock`}
                     </p>
-                    {i.off && <p className="type-small mt-1 font-medium text-primary">{i.off}. It is not in the total.</p>}
+                    {i.off && <p className="type-small mt-1 font-semibold">{i.off}. It is not in the total.</p>}
                     {i.size && !i.off && !inStock(i.size) && <p className="type-small mt-1 text-muted-foreground">{BACKORDER}.</p>}
                     <div className="mt-3 flex items-center">
                       {!i.off && <>
@@ -80,14 +71,13 @@ export function CartDrawer() {
                         <Plus className="size-3.5" />
                       </button>
                       </>}
-                      <button type="button" className="link type-label ml-auto shrink-0 cursor-pointer max-sm:tracking-wide text-muted-foreground" onClick={() => setQty(i, 0)}>
+                      <button type="button" className="link type-label ml-auto shrink-0 cursor-pointer text-muted-foreground" onClick={() => setQty(i, 0)}>
                         Remove
                       </button>
                     </div>
                   </div>
-                </motion.li>
+                </li>
               ))}
-            </AnimatePresence>
           </ul>
         </div>
         {live.length > 0 && (
@@ -97,7 +87,7 @@ export function CartDrawer() {
               <span>{money(total)}</span>
             </div>
             {over ? (
-              <p role="alert" className="type-small rounded-2xl bg-blush p-4">{over}</p>
+              <p role="alert" className="type-small bg-soft p-4">{over}</p>
             ) : selling ? (
               <Link href="/checkout" onClick={() => setOpen(false)} className="btn btn-solid w-full">
                 Checkout

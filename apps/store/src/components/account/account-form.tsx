@@ -30,7 +30,7 @@ export function AccountForm({ fields, start = {}, action, button, once, onDone, 
     setAnswer({ errors: Object.fromEntries(Object.entries(errors).filter(([k]) => k !== key)) });
   };
 
-  if (once && answer.done) return <p ref={message} tabIndex={-1} role="status" className="type-body rounded-2xl bg-blush p-5">{answer.done}</p>;
+  if (once && answer.done) return <p ref={message} tabIndex={-1} role="status" className="type-body bg-soft p-5">{answer.done}</p>;
   return (
     <form
       noValidate
@@ -49,7 +49,7 @@ export function AccountForm({ fields, start = {}, action, button, once, onDone, 
       }}
       className="space-y-5"
     >
-      {Object.keys(errors).length > 0 && <p ref={message} tabIndex={-1} role="alert" className="type-small rounded-2xl bg-blush p-4">{errors.form ?? "Please correct the fields marked below."}</p>}
+      {Object.keys(errors).length > 0 && <p ref={message} tabIndex={-1} role="alert" className="type-small bg-soft p-4">{errors.form ?? "Please correct the fields marked below."}</p>}
       {fields.map((f) =>
         f.check ? (
           <label key={f.key} className="flex cursor-pointer items-center gap-3">

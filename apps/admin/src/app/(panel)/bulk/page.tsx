@@ -21,7 +21,7 @@ export default async function BulkPage({ searchParams }: PageProps<"/bulk">) {
   return (
     <>
       <h1 className="text-2xl font-semibold">Bulk edit</h1>
-      <p className="mt-2 max-w-3xl text-sm text-ink-soft">Change numbers in the table, or tick rows and give them all the same detail. You see every change before it is saved. An empty stock number means in stock, not counted: it cannot be ordered online.</p>
+      <p className="mt-2 max-w-3xl text-sm text-ink-soft">Change numbers in the table, or tick rows and give them all the same detail. You see every change before it is saved. An empty stock number means in stock, not counted: it cannot be ordered online. An empty sale price means no sale.</p>
       {instead ?? (
         <BulkTable key={link(page)} rows={data![0].rows} total={data![0].total} filters={filters} lists={data![1]}>
           <Pages page={page} pages={Math.ceil(data![0].total / PER_PAGE)} link={link} />

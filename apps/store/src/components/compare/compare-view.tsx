@@ -58,10 +58,10 @@ export function CompareView() {
 
   const shown = items.flatMap((i) => found.filter((c) => c.product.slug === i.slug).map((c) => ({ ...c, size: c.product.sizes.find((s) => sizeLabel(s) === i.size) ?? mainSize(c.product) })));
   const loading = !ready || (!failed && shown.length < items.length);
-  const message = <p role="status" className="type-body mb-8 max-w-2xl rounded-2xl bg-blush p-5 empty:hidden">{notice}</p>;
+  const message = <p role="status" className="type-body mb-8 max-w-2xl bg-soft p-5 empty:hidden">{notice}</p>;
 
   if (loading && !shown.length)
-    return <div role="status" aria-label="Loading your comparison" className="h-96 animate-pulse rounded-2xl bg-blush" />;
+    return <div role="status" aria-label="Loading your comparison" className="h-96 bg-soft" />;
   if (failed && !shown.length)
     return (
       <div role="alert">
@@ -79,7 +79,7 @@ export function CompareView() {
     );
 
   const rows: Row[] = [
-    { label: "Picture", cells: shown.map(({ product: p, size }) => <Link key={p.slug} href={`/product/${p.slug}`} tabIndex={-1}><ProductPhoto product={{ ...p, image: size?.image || p.image }} sizes="(min-width: 768px) 20vw, 45vw" className="aspect-square w-full rounded-2xl" /></Link>) },
+    { label: "Picture", cells: shown.map(({ product: p, size }) => <Link key={p.slug} href={`/product/${p.slug}`} tabIndex={-1}><ProductPhoto product={{ ...p, image: size?.image || p.image }} sizes="(min-width: 768px) 20vw, 45vw" className="aspect-square w-full" /></Link>) },
     { label: "Brand", cells: shown.map((c) => c.product.brand) },
     { label: "Country of origin", cells: shown.map((c) => c.origin) },
     {
@@ -87,7 +87,7 @@ export function CompareView() {
       cells: shown.map(({ product: p, size }) => size ? (
         <>
           <Price price={size.price} was={size.was} />
-          {size.units > 1 && <span className="type-small block text-primary">for the {packName(p, size)}</span>}
+          {size.units > 1 && <span className="type-small block text-foreground">for the {packName(p, size)}</span>}
           {!canBuy(size) && <span className="type-small block text-muted-foreground">{whyNot(size)}</span>}
         </>
       ) : "Not for sale just now"),
@@ -119,12 +119,12 @@ export function CompareView() {
         <button type="button" onClick={clear} className="link type-label cursor-pointer text-muted-foreground">Clear all</button>
       </div>
       <div role="table" aria-label="Comparison" style={columns} className={loading ? "opacity-60" : ""}>
-        <div role="rowgroup" ref={names} onScroll={(e) => follow(e.currentTarget, body.current)} className="sticky top-18 z-20 overflow-x-auto border-b bg-background [scrollbar-width:none]">
+        <div role="rowgroup" ref={names} onScroll={(e) => follow(e.currentTarget, body.current)} className="sticky top-(--head) z-20 overflow-x-auto border-b bg-background [scrollbar-width:none]">
           <div role="row" className={`${grid} py-3`}>
             <span role="columnheader" className="hidden md:block"><span className="sr-only">Detail</span></span>
             {shown.map(({ product: p }) => (
               <div key={p.slug} role="columnheader" className={`${cell} flex items-start justify-between gap-1`}>
-                <Link href={`/product/${p.slug}`} className="type-h3 line-clamp-3 !text-lg md:!text-xl"><span className="link">{shortName(p)}</span></Link>
+                <Link href={`/product/${p.slug}`} className="type-name line-clamp-3"><span className="link">{shortName(p)}</span></Link>
                 <button type="button" onClick={() => remove(p.slug)} aria-label={`Remove ${p.name}`} className="icon-btn -mt-1 -mr-2 !size-9"><X className="size-4" /></button>
               </div>
             ))}

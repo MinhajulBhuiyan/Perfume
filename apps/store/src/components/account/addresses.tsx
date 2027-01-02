@@ -28,10 +28,10 @@ export function Addresses({ addresses, name }: { addresses: Address[]; name: str
 
   return (
     <>
-      {problem && <p role="alert" className="type-small mb-5 rounded-2xl bg-blush p-4">{problem}</p>}
+      {problem && <p role="alert" className="type-small mb-5 bg-soft p-4">{problem}</p>}
       <ul className="space-y-4">
         {addresses.map((a) => (
-          <li key={a.id} className="rounded-2xl border p-6">
+          <li key={a.id} className="border p-6">
             {editing === a.id ? (
               <AccountForm fields={FIELDS} start={{ name: a.name, address1: a.address1, address2: a.address2, town: a.town, county: a.county, postcode: a.postcode, usual: a.usual ? "yes" : "" }} action={saveAddressAction.bind(null, a.id)} button="Save address" onDone={close} onCancel={close} />
             ) : (
@@ -52,7 +52,7 @@ export function Addresses({ addresses, name }: { addresses: Address[]; name: str
         ))}
       </ul>
       {editing === "new" ? (
-        <div className="mt-4 rounded-2xl border p-6">
+        <div className="mt-4 border p-6">
           <h2 className="type-h3 mb-5">New address</h2>
           <AccountForm fields={FIELDS} start={{ name, usual: addresses.length ? "" : "yes" }} action={saveAddressAction.bind(null, null)} button="Save address" onDone={close} onCancel={addresses.length ? close : undefined} />
         </div>

@@ -3,7 +3,7 @@ import { cache } from "react";
 import { connection } from "next/server";
 import * as shop from "@perfume/shared/server";
 import type { Choice, Entry, ShopFilters, ShopQuery } from "@perfume/shared/server";
-import { readSite, type Featured, type PageSlug, type Site } from "@perfume/shared/site";
+import { readSite, type PageSlug, type Site, type TabPicks } from "@perfume/shared/site";
 import type { Product } from "@/data/products";
 import { brand } from "@/config/brand";
 import { remember } from "./memory";
@@ -21,6 +21,8 @@ const shopClose = remember("close", shop.shopClose);
 const shopSuggest = remember("suggest", shop.shopSuggest);
 const shopCheckout = remember("checkout", shop.shopCheckout);
 const shopSite = remember("site", shop.shopSite);
+const shopSale = remember("sale", shop.shopSale);
+const shopBest = remember("best", shop.shopBest);
 const shopPage = remember("page", shop.shopPage);
 
 export async function findProducts(query: ShopQuery) {
@@ -49,19 +51,29 @@ async function read(picks: Entry[][]): Promise<Product[][]> {
 }
 
 /** These first, and otherwise in the order they were in. */
-const first = (list: Entry[], key: "featured" | "best_seller") => [...list.filter((e) => e[key]), ...list.filter((e) => !e[key])];
+const first = (list: Entry[], key: "featured" | "best_seller" | "new_arrival") => [...list.filter((e) => e[key]), ...list.filter((e) => !e[key])];
 
-/** The home page: new arrivals and the cheap ones, featured products first, and the newest product of each category. */
-export async function getShelves(names: string[]) {
+const IN_TAB = 4; // without a choice of the owner: one row
+/** Is a size that can be bought on sale? */
+const onSale = (p: Product) => p.sizes.some((s) => s.was !== null && !s.discontinued);
+
+/** The tabs of the home page. For each: the owner's own choice, or else what its text in the panel says (packages/shared/src/site.ts). */
+export async function getTabs(chosen: TabPicks): Promise<Record<keyof TabPicks, Product[]>> {
+  await connection();
+  const [index, sale, best] = await Promise.all([shopIndex(), extra("home page, what is on sale", shopSale()), extra("home page, what sold most", shopBest())]);
+  const known = new Map(index.map((e) => [e.id, e]));
+  const of = (ids: string[] = []) => ids.flatMap((id) => known.get(id) ?? []); // only what is for sale
+  const ticked = index.filter((e) => e.best_seller);
+  const [mine, own, offers, popular, newest] = await read([of(chosen.new), of(chosen.offers), first(of(sale), "featured").slice(0, IN_TAB), of(chosen.best).length ? of(chosen.best) : (ticked.length ? ticked : of(best)).slice(0, IN_TAB), first(index, "new_arrival").slice(0, IN_TAB)]);
+  const real = own.filter(onSale); // one whose sale is over is not an offer
+  return { new: mine.length ? mine : newest, offers: real.length ? real : offers.filter(onSale), best: popular };
+}
+
+/** The newest product of each of these categories, for its picture. */
+export async function getNewestOf(categories: string[]) {
   await connection();
   const index = await shopIndex();
-  const inCategory = names.map((name) => index.filter((e) => e.categories.includes(name)));
-  const [newest, cheap, ...pictures] = await read([
-    first(index, "featured").slice(0, 8),
-    first(index.filter((e) => e.from_price <= 10), "featured").slice(0, 4),
-    ...inCategory.map((list) => list.slice(0, 1)),
-  ]);
-  return { newest, cheap, categories: names.map((name, i) => ({ name, total: inCategory[i].length, product: pictures[i][0] })).filter((c) => c.product) };
+  return (await read(categories.map((name) => index.filter((e) => e.categories.includes(name)).slice(0, 1)))).map(([product]) => product);
 }
 
 /** The newest product of each brand, for its picture. */
@@ -81,10 +93,10 @@ export async function getRelated(slug: string, brand: string) {
 }
 
 let last = readSite({});
-/** The owner's own texts and pictures, the published pages and the banner. When they cannot be read: as they were before, and at first as in the code. */
+/** The owner's own texts and pictures, the published pages and the banners. When they cannot be read: as they were before, and at first as in the code. */
 export const getSite = cache(async (): Promise<Site & { name: string; tagline: string }> => {
   await connection();
-  last = (await extra("every page, the owner's own texts, pictures, page links and banner", shopSite())) ?? { ...last, banner: undefined };
+  last = (await extra("every page, the owner's own texts, pictures, page links and banners", shopSite())) ?? { ...last, banners: [] };
   return { ...last, name: last.business.name || brand.name, tagline: last.business.tagline || brand.tagline };
 });
 
@@ -99,16 +111,6 @@ export const getPage = cache(async (slug: PageSlug) => {
   await connection();
   return shopPage(slug);
 });
-
-/** The featured row of the home page: the owner's choice in that order, or the newest of a collection. Only what is for sale. */
-export async function getFeatured({ products, collection }: Featured): Promise<Product[]> {
-  await connection();
-  if (products.length) {
-    const index = await shopIndex();
-    return (await read([products.flatMap((id) => index.find((e) => e.id === id) ?? [])]))[0];
-  }
-  return collection ? (await shopFind({ collections: [collection], perPage: 8 })).products : [];
-}
 
 /** Is checkout open? The database checks it again when an order is placed. */
 export async function getCheckout() {
@@ -159,11 +161,15 @@ export async function getNoResults(q: string, filtered: boolean): Promise<NoResu
   return { close: unfiltered ? [] : await shopClose(q), unfiltered };
 }
 
-const PER_WORD = 8; // the ovals are laid out in groups of eight
-
-/** The words of the oval section and the newest products of each. A word needs two products, one for each side. */
-export async function getOrvelGroups() {
+/** The ovals of the home page: the fragrance families that the owner put in order, each with its newest product. No product twice. */
+export async function getOvals() {
   const [{ orvel }, index] = await Promise.all([getLists(), shopIndex()]);
-  const groups = await read([index.filter((e) => e.family !== ""), ...orvel.map((family) => index.filter((e) => e.families.includes(family)))].map((list) => list.slice(0, PER_WORD)));
-  return groups.map((products, i) => ({ word: i ? orvel[i - 1] : "New In", products })).filter((g) => g.products.length > 1);
+  const used = new Set<string>();
+  const picks = orvel.slice(0, 4).map((family) => {
+    const of = index.filter((e) => e.families.includes(family));
+    const pick = of.find((e) => !used.has(e.id)) ?? of[0];
+    if (pick) used.add(pick.id);
+    return pick ? [pick] : [];
+  });
+  return (await read(picks)).flatMap(([product], i) => (product ? [{ label: orvel[i], href: `/shop?family=${encodeURIComponent(orvel[i])}`, product }] : []));
 }

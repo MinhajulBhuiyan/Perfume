@@ -104,7 +104,7 @@ export function ChangePreview({ sent, first, onClose, onSaved }: Props) {
       )}
       {now.bigs > 0 && (
         <div role="group" aria-label="Large price changes" className="mt-4 rounded-lg border border-danger p-4 text-sm">
-          <p className="font-medium text-danger">{count(now.bigs, "price changes", "prices change")} by more than {BIG_CHANGE * 100}%:</p>
+          <p className="font-medium text-danger">{count(now.bigs, "price changes", "prices change")} by more than {BIG_CHANGE * 100}%, or {now.bigs === 1 ? "is a sale price" : "are sale prices"} that much below the normal price:</p>
           <ul className="mt-2 max-h-72 space-y-1 overflow-y-auto">
             {now.big.map((l, i) => (
               <li key={i}>{l.name}, {l.size}: {l.from} → <b className="font-medium">{l.to}</b></li>

@@ -11,9 +11,11 @@ type Catalog = {
   selling: boolean; // checkout is open
   limits?: Limits; // what fits in one parcel
   accounts: boolean; // customers can have an account
+  gifts: boolean; // there are gift sets
+  onSale: boolean; // something is on sale
 };
 
-const CatalogContext = createContext<Catalog>({ name: "", brands: 0, categories: [], total: 0, selling: false, accounts: false });
+const CatalogContext = createContext<Catalog>({ name: "", brands: 0, categories: [], total: 0, selling: false, accounts: false, gifts: false, onSale: false });
 
 export const CatalogProvider = ({ children, ...value }: Catalog & { children: React.ReactNode }) => (
   <CatalogContext value={value}>{children}</CatalogContext>

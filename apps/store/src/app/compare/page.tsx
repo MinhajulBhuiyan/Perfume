@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Compare perfumes", description: "You
 
 export default function ComparePage() {
   return (
-    <div className="shell pt-26 pb-16 md:pb-24">
+    <div className="shell page-pad">
       <h1 className="type-h1 mb-8">Compare</h1>
       <CompareView />
     </div>

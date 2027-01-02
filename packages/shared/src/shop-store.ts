@@ -26,6 +26,7 @@ export type ShopFilters = {
   ml?: number[];
   max?: number | null; // pounds
   inStock?: boolean;
+  sale?: boolean; // only what is on sale: needs 0017, before that it is left out. Ask shopSale first.
 };
 export type ShopQuery = ShopFilters & {
   hasFamily?: boolean;
@@ -60,6 +61,7 @@ const filter = (q: ShopQuery) => ({
   ml: filled(q.ml),
   max: q.max || undefined,
   stock: q.inStock || undefined,
+  sale: q.sale || undefined,
   has_family: q.hasFamily || undefined,
   recommended: q.recommended || undefined,
   slugs: q.slugs,
@@ -112,8 +114,10 @@ export type Entry = {
   from_price: number;
   featured: boolean;
   best_seller: boolean;
+  new_arrival: boolean;
   recommended: boolean;
   canonical_url: string;
+  type: string;
 };
 
 /** Everything that is for sale, newest first: one question instead of one for each brand, category and family. */
@@ -121,7 +125,7 @@ export async function shopIndex(): Promise<Entry[]> {
   const STEP = 1000; // Supabase gives no more rows at once
   const all: Entry[] = [];
   for (let from = 0; ; from += STEP) {
-    const { data, error } = await db().from("shop_products").select("id, slug, brand, categories, family, families, from_price, featured, best_seller, recommended, canonical_url").eq("listed", true)
+    const { data, error } = await db().from("shop_products").select("id, slug, brand, categories, family, families, from_price, featured, best_seller, new_arrival, recommended, canonical_url, type").eq("listed", true)
       .order("added_order", { ascending: false }).order("id").range(from, from + STEP - 1);
     if (error) throw failed(error);
     all.push(...(data as Entry[]));
@@ -245,6 +249,16 @@ export async function shopSite(): Promise<Site> {
   if (error) throw failed(error);
   return readSite(data);
 }
+
+/** The ids of the products on sale, or of those that sold most. None before 0017. */
+async function ids(name: "shop_sale" | "shop_best"): Promise<string[]> {
+  const { data, error } = await db().rpc(name);
+  if (error?.code === "PGRST202") return [];
+  if (error) throw failed(error);
+  return data as string[];
+}
+export const shopSale = () => ids("shop_sale");
+export const shopBest = () => ids("shop_best");
 
 /** One information page. Undefined while it is a draft: the database does not give it. */
 export async function shopPage(slug: PageSlug): Promise<Pick<PageRow, "title" | "body" | "rich" | "meta_description"> | undefined> {

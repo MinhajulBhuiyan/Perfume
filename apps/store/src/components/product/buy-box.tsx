@@ -48,7 +48,7 @@ function Sizes({ product, onAdd, sticky = false }: Props) {
   return (
     <>
       <p className="type-h3"><Price price={price} was={size.was} /></p>
-      <p className="mb-5 font-medium text-primary" aria-live="polite">{units > 1 && `Price for the ${packName(product, size)}, not for one bottle.`}</p>
+      <p className="mb-5 font-semibold" aria-live="polite">{units > 1 && `Price for the ${packName(product, size)}, not for one bottle.`}</p>
       <fieldset>
         <legend className="type-label mb-3 text-muted-foreground">Size</legend>
         <div className="flex flex-wrap gap-2">
@@ -61,7 +61,7 @@ function Sizes({ product, onAdd, sticky = false }: Props) {
       </fieldset>
       <p className="type-small mt-3 text-muted-foreground empty:hidden" aria-live="polite">{canBuy(size) && !inStock(size) && `${BACKORDER}.`}</p>
       <button type="button" onClick={buy} disabled={!!blocked} className="btn btn-solid mt-6 w-full disabled:cursor-default disabled:opacity-60">
-        {blocked ?? "Add to cart"}
+        {blocked ?? "Add to bag"}
       </button>
       {sticky && (
         <div ref={measure} data-sticky-buy className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t bg-background p-3 md:hidden">

@@ -42,7 +42,7 @@ export async function pageMeta({ title, whole, description, path, picture, canon
     alternates: { canonical: canonical || path },
     openGraph: {
       siteName: shop.name, type: "website", locale: "en_GB", title: full, description, url: canonical || path,
-      images: [picture ?? { url: "/images/social.jpg", width: 1200, height: 630, alt: "A perfume bottle resting among pale stones" }],
+      images: [picture ?? { url: "/images/social.jpg", width: 1200, height: 630, alt: shop.name }],
     },
   };
 }

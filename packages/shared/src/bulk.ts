@@ -17,6 +17,7 @@ type Kind =
 export const BULK = {
   stock: { label: "Stock", kind: "size", column: "New stock", set: true },
   price: { label: "Price", kind: "size", column: "New price" },
+  sale_price: { label: "Sale price", kind: "size", column: "New sale price", set: true },
   low_stock_limit: { label: "Low-stock level", kind: "size", set: true },
   type_id: { label: "Product type", kind: "choice", list: "type_id", column: "Product type", set: true },
   gender: { label: "Gender", kind: "one", list: "gender", column: "Gender", set: true },
@@ -69,7 +70,9 @@ export type Line = { product: string; name: string; size: string; field: string;
 export type Trouble = { row: number; name: string; text: string };
 export type Checked = { items: Item[]; lines: Line[]; errors: Trouble[]; warnings: Trouble[] };
 
-/** A price that changes by more than this is asked about first. */
+/** Typed in place of a sale price: the sale ends. */
+export const NO_SALE = "none";
+/** A price that changes by more than this, or a sale price that is this much lower than the price, is asked about first. */
 export const BIG_CHANGE = 0.3;
 /** Stays below the 4.5 MB that the host accepts. */
 export const MAX_CSV = 4_000_000;
@@ -116,7 +119,8 @@ function read(f: BulkField, text: string, find: ReturnType<typeof finder>): Stor
   };
   switch (kind) {
     case "size":
-      return byRule(f === "price" ? text.replace(/^\s*£\s*/, "") : text);
+      if (f === "sale_price" && plain(text) === NO_SALE) return null;
+      return byRule(f === "price" || f === "sale_price" ? text.replace(/^\s*£\s*/, "") : text);
     case "yesno": {
       const word = plain(text);
       if (word !== "yes" && word !== "no") throw `${label}: write yes or no.`;
@@ -154,7 +158,7 @@ export function words(f: BulkField, value: Stored, lists: Lists): string {
   const { kind, list } = infoOf(f);
   const name = (id: unknown) => lists[list!].find((x) => x.id === id)?.name ?? "";
   if (value === null || value === "") return "";
-  if (f === "price") return money(Number(value));
+  if (f === "price" || f === "sale_price") return money(Number(value));
   if (kind === "yesno") return value ? "Yes" : "No";
   if (kind === "choice") return name(value);
   if (kind === "one" || kind === "many") return (value as number[]).map(name).join(", ");
@@ -163,6 +167,8 @@ export function words(f: BulkField, value: Stored, lists: Lists): string {
 
 // The check --------------------------------------------------------------------------------------------
 
+/** The price of a size after these changes. */
+const priceOf = (row: BulkRow, found: Map<string, { item: Item }>) => Number(found.get(`${row.id}|price`)?.item.new ?? row.price);
 const same = (a: Stored, b: Stored) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -222,8 +228,7 @@ export function check(edits: Edit[], rows: BulkRow[], lists: Lists, clear = fals
       // A text that is only written differently (spaces, line ends) is not a change.
       if (same(value, old) || (infoOf(f).kind === "text" && same(value, parseField(rules.get(f)!, old) as Stored))) continue;
       const problem =
-        f === "price" && product!.sale_price !== null && Number(value) <= product!.sale_price ? `Price: it must be higher than the sale price, ${money(product!.sale_price)}.`
-        : f === "main_family_id" && value === product!.second_family_id ? "Fragrance family: this is already the second family. Change it in the product form."
+        f === "main_family_id" && value === product!.second_family_id ? "Fragrance family: this is already the second family. Change it in the product form."
         : f === "origin_country_id" && product!.origin_city_id !== null ? "Country of origin: this product also has a city. Change both in the product form."
         : "";
       if (problem) {
@@ -241,6 +246,15 @@ export function check(edits: Edit[], rows: BulkRow[], lists: Lists, clear = fals
     }
   }
 
+  // A sale price has to stay below the price, as both will be.
+  for (const { item, row, edit } of found.values()) {
+    if (item.f !== "price" && item.f !== "sale_price") continue;
+    const next = (f: "price" | "sale_price") => { const change = found.get(`${row.id}|${f}`); return change ? (change.item.new as number | null) : row[f]; };
+    const price = next("price")!, sale = next("sale_price");
+    if (sale === null || sale < price || (item.f === "price" && found.has(`${row.id}|sale_price`))) continue; // said once, at the sale price
+    wrong(edit, `${row.name}, ${sizeLabel(row)}`, item.f === "price" ? `Price: it must be higher than the sale price, ${money(sale)}.` : `Sale price: it must be lower than the price, ${money(price)}.`);
+  }
+
   const items: Item[] = [];
   const lines: Line[] = [];
   for (const { item, row, edit } of found.values()) {
@@ -253,7 +267,7 @@ export function check(edits: Edit[], rows: BulkRow[], lists: Lists, clear = fals
       if (seen !== undefined && seen !== String(row.stock ?? "")) warnings.push({ row: edit.row, name, text: `The stock was ${seen || "empty"} in your file, and is ${row.stock ?? "empty"} now. Is ${item.new} still right?` });
     }
     items.push(item);
-    lines.push({ product: item.p, name: row.name, size, field: infoOf(item.f).label, from: words(item.f, item.old, lists), to: words(item.f, item.new, lists), big: item.f === "price" && Math.abs(Number(item.new) - Number(item.old)) / Number(item.old) > BIG_CHANGE + 1e-9 });
+    lines.push({ product: item.p, name: row.name, size, field: infoOf(item.f).label, from: words(item.f, item.old, lists), to: words(item.f, item.new, lists), big: (item.f === "price" && Math.abs(Number(item.new) - Number(item.old)) / Number(item.old) > BIG_CHANGE + 1e-9) || (item.f === "sale_price" && item.new !== null && 1 - Number(item.new) / priceOf(row, found) > BIG_CHANGE + 1e-9) });
   }
   errors.sort((a, b) => a.row - b.row);
   return { items, lines, errors, warnings };
@@ -266,13 +280,13 @@ const SIZE_ID = "Size ID";
 const STOCK_NOW = "Stock now";
 const COLUMNS = FIELDS.filter((f) => infoOf(f).column);
 /** Only to read: what is in them is never saved. */
-const INFO = ["Name", "Brand", "Size", STOCK_NOW, "Price now"];
-const HEADINGS = [ID, SIZE_ID, "Name", "Brand", "Size", STOCK_NOW, BULK.stock.column, "Price now", BULK.price.column, ...COLUMNS.filter((f) => infoOf(f).kind !== "size").map((f) => infoOf(f).column!)];
+const INFO = ["Name", "Brand", "Size", STOCK_NOW, "Price now", "Sale price now"];
+const HEADINGS = [ID, SIZE_ID, "Name", "Brand", "Size", STOCK_NOW, BULK.stock.column, "Price now", BULK.price.column, "Sale price now", BULK.sale_price.column, ...COLUMNS.filter((f) => infoOf(f).kind !== "size").map((f) => infoOf(f).column!)];
 
-/** The rows of the file. New stock and New price start empty; the other details are filled in with what is stored. */
+/** The rows of the file. New stock, New price and New sale price start empty; the other details are filled in with what is stored. */
 export function sheet(rows: BulkRow[], lists: Lists): string[][] {
   const details = COLUMNS.filter((f) => infoOf(f).kind !== "size");
-  return [HEADINGS, ...rows.map((r) => [r.product_id, String(r.id), r.name, r.brand, sizeLabel(r), String(r.stock ?? ""), "", r.price.toFixed(2), "", ...details.map((f) => words(f, r[f] as Stored, lists))])];
+  return [HEADINGS, ...rows.map((r) => [r.product_id, String(r.id), r.name, r.brand, sizeLabel(r), String(r.stock ?? ""), "", r.price.toFixed(2), "", r.sale_price?.toFixed(2) ?? "", "", ...details.map((f) => words(f, r[f] as Stored, lists))])];
 }
 
 /** What is filled in, or why the file cannot be used. unused: headings that we do not know. */
