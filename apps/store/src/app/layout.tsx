@@ -5,8 +5,8 @@ import { Providers } from "@/components/layout/providers";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { CartDrawer } from "@/components/layout/cart-drawer";
-import { TryAgain } from "@/components/layout/try-again";
-import { findProducts, getBrands, getLists } from "@/lib/catalog";
+import { getBrands, getLists, getTotal } from "@/lib/catalog";
+import { extra } from "@/lib/parts";
 import { connection } from "next/server";
 import "./globals.css";
 
@@ -25,22 +25,24 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
-  const shop = await Promise.all([getLists(), findProducts({ perPage: 1 }), getBrands()]).catch((error) => {
-    console.error("Could not read the database:", error instanceof Error ? error.message : "unknown error");
-    return null;
-  });
-  const categories = shop?.[0].categories ?? [];
-  const brands = shop?.[2].length ?? 0;
+  // The page itself says so when what it is about cannot be read.
+  const [lists, total, list] = await Promise.all([
+    extra("every page, categories in the menu", getLists()),
+    extra("every page, number of perfumes", getTotal()),
+    extra("every page, number of brands", getBrands()),
+  ]);
+  const categories = lists?.categories ?? [];
+  const brands = list?.length ?? 0;
 
   return (
     <html lang="en-GB" className={`${cormorant.variable} ${hanken.variable}`}>
       <body className="flex min-h-dvh flex-col overflow-x-clip">
-        <Providers brands={brands} categories={categories} total={shop?.[1].total ?? 0}>
+        <Providers brands={brands} categories={categories} total={total ?? 0}>
           <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-blush focus:px-5 focus:py-3">
             Skip to content
           </a>
           <Header />
-          <main id="main" className="flex-1">{shop ? children : <TryAgain />}</main>
+          <main id="main" className="flex-1">{children}</main>
           <Footer brands={brands} categories={categories} />
           <CartDrawer />
         </Providers>

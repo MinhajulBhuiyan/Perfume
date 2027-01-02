@@ -5,8 +5,9 @@ import Link from "next/link";
 import { ArrowUpRight, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { brand } from "@/config/brand";
-import { mainSize, packName, shortName, type Product } from "@/data/products";
+import { categoryLabel, mainSize, packName, shortName, type Product } from "@/data/products";
 import { useCatalog } from "@/components/catalog";
+import type { Suggestion } from "@perfume/shared/server";
 import { searchShop } from "@/lib/actions";
 import { countOf, useCart } from "@/lib/cart";
 import { ProductPhoto } from "@/components/product/photo";
@@ -22,7 +23,7 @@ export function Header() {
   const [query, setQuery] = useState("");
   const setCartOpen = useCart((s) => s.setOpen);
   const count = useCart(countOf);
-  const [found, setFound] = useState<{ query: string; products: Product[]; total: number }>({ query: "", products: [], total: 0 });
+  const [found, setFound] = useState<{ query: string; products: Product[]; total: number; suggestions: Suggestion[]; failed?: boolean }>({ query: "", products: [], total: 0, suggestions: [] });
   const results = found.products;
   // Ask the database shortly after the customer stops typing.
   useEffect(() => {
@@ -31,7 +32,7 @@ export function Header() {
     const timer = setTimeout(() => {
       searchShop(query)
         .then((r) => current && setFound({ query, ...r }))
-        .catch(() => {});
+        .catch(() => current && setFound({ query, products: [], total: 0, suggestions: [], failed: true }));
     }, query ? 250 : 0);
     return () => {
       current = false;
@@ -87,7 +88,7 @@ export function Header() {
             </DialogClose>
           </div>
           <nav className="shell flex flex-1 flex-col justify-center gap-1 py-6">
-            {[{ label: "Home", href: "/" }, { label: "All perfumes", href: "/shop" }, { label: "Brands", href: "/brands" }, ...categories.map((c) => ({ label: c, href: `/shop?category=${encodeURIComponent(c)}` }))].map(
+            {[{ label: "Home", href: "/" }, { label: "All perfumes", href: "/shop" }, { label: "Brands", href: "/brands" }, ...categories.map((c) => ({ label: categoryLabel(c), href: `/shop?category=${encodeURIComponent(c)}` }))].map(
               (item, i) => (
                 <Link
                   key={item.href}
@@ -108,7 +109,7 @@ export function Header() {
       <Dialog open={search} onOpenChange={setSearch}>
         <DialogContent showCloseButton={false} className={fullScreen}>
           <DialogTitle className="sr-only">Search perfumes</DialogTitle>
-          <DialogDescription className="sr-only">Search by name, brand or note</DialogDescription>
+          <DialogDescription className="sr-only">Search by name, brand, place, family or note</DialogDescription>
           <div className="shell flex items-center gap-3 border-b py-4 sm:py-6">
             <input
               autoFocus
@@ -123,8 +124,19 @@ export function Header() {
             </DialogClose>
           </div>
           <div className="shell py-8">
+            {query && found.suggestions.length > 0 && (
+              <ul aria-label="Suggestions" className="mb-8 flex flex-wrap gap-2">
+                {found.suggestions.map((s) => (
+                  <li key={`${s.kind}-${s.name}`}>
+                    <Link href={s.kind === "brand" ? `/brands/${s.slug}` : `/shop?${s.kind}=${encodeURIComponent(s.name)}`} onClick={close} className="chip flex !min-h-10 items-center gap-2">
+                      {s.name} <span className="font-normal tracking-normal text-muted-foreground normal-case">{s.kind} · {s.count}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
             <p className="eyebrow mb-5" aria-live="polite">
-              {found.query !== query ? "Searching…" : query ? `${found.total} found` : "New arrivals"}
+              {found.query !== query ? "Searching…" : found.failed ? "Please try again" : query ? `${found.total} found` : "New arrivals"}
             </p>
             <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               {results.map((p) => {
@@ -138,6 +150,11 @@ export function Header() {
                 </li>;
               })}
             </ul>
+            {query && found.query === query && !found.failed && (
+              <Link href={`/shop?q=${encodeURIComponent(query)}`} onClick={close} className="btn btn-line mt-8">
+                {found.total ? `See all ${found.total}` : "Help me find it"}
+              </Link>
+            )}
           </div>
         </DialogContent>
       </Dialog>

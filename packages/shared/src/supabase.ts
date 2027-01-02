@@ -16,7 +16,9 @@ function client(keyName: "SUPABASE_PUBLISHABLE_KEY" | "SUPABASE_SECRET_KEY", tim
     if (!url || !key) throw new Error(`SUPABASE_URL or ${keyName} is missing from .env.local`);
     return (made ??= createClient(url, key, {
       auth: { persistSession: false, autoRefreshToken: false },
-      global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store", signal: AbortSignal.timeout(timeout) }) },
+      // The client's own time limit: after it, a question is not asked again. A database that is slow would only get slower.
+      db: { timeout },
+      global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store", signal: init?.signal ?? AbortSignal.timeout(timeout) }) },
     }));
   };
 }
@@ -65,7 +67,7 @@ export const likeText = (q: string) => `%${q.trim().slice(0, 80).replace(/[\\%_]
 
 export const failed = (error: { code?: string; message: string }) => {
   if (error.code === "23505") return new Error("A product with this name already exists.");
-  return new Error(error.message);
+  return Object.assign(new Error(error.message), { code: error.code });
 };
 
 const gone = () => new Error("This product is no longer in the database.");
@@ -91,10 +93,10 @@ export function supabaseCatalog(): Catalog {
       return { ...readRows(data), total: count ?? 0 };
     },
     lists: async () => {
-      const [brands, families] = await Promise.all([db().from("brands").select("name").order("name"), db().from("families").select("name").order("position")]);
+      const [brands, families] = await Promise.all([db().from("brands").select("name, active").order("name"), db().from("families").select("name").order("position")]);
       const error = brands.error ?? families.error;
       if (error) throw failed(error);
-      return { brands: brands.data!.map((r) => r.name as string), families: families.data!.map((r) => r.name as string) };
+      return { brands: brands.data!.map((r) => r.name as string), families: families.data!.map((r) => r.name as string), inactive: brands.data!.filter((r) => !r.active).map((r) => r.name as string) };
     },
     setVisible: async (id, visible) => {
       const { data, error } = await db().from("products").update({ visible }).eq("id", id).select("id");

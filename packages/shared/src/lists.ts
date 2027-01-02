@@ -1,5 +1,7 @@
 // The panel's editable lists. One description per list: the same screen shows, adds and edits them all.
-type Kind = "text" | "area" | "number" | "choice" | "picture";
+import { parseRich, type RichDoc } from "./rich.ts";
+
+type Kind = "text" | "area" | "number" | "choice" | "picture" | "check" | "rich";
 export type Field = {
   key: string; // the column
   label: string;
@@ -10,6 +12,7 @@ export type Field = {
   min?: number;
   from?: "brand_types" | "cities" | "countries" | "families"; // for a choice: the table with the choices
   suggest?: "regions" | "continents"; // for text: names that are already there
+  start?: string; // what a new item begins with; a tick is "yes"
 };
 export type ListInfo = { title: string; one: string; fields: Field[]; about?: { label: string; select: string } };
 
@@ -17,6 +20,7 @@ export type ListInfo = { title: string; one: string; fields: Field[]; about?: { 
 const name = (max = 120): Field => ({ key: "name", label: "Name", kind: "text", required: true, max });
 const description: Field = { key: "description", label: "Description", kind: "area", max: 5000 };
 const position: Field = { key: "position", label: "Order", kind: "number", hint: "1 is first; empty puts it last", min: 0, max: 9999 };
+const active = (hint: string): Field => ({ key: "active", label: "Active", kind: "check", hint, start: "yes" });
 
 export const LISTS = {
   brands: {
@@ -25,14 +29,31 @@ export const LISTS = {
     about: { label: "Country", select: "about:countries!country_id(name)" },
     fields: [
       name(80),
+      active("when off, the brand and its products are hidden from the shop"),
+      { key: "featured", label: "Featured", kind: "check", hint: "comes first on the home page and the Brands page" },
       { key: "logo", label: "Logo", kind: "picture" },
+      { key: "cover_image", label: "Cover picture", kind: "picture", hint: "wide, at the top of the brand's page" },
       { key: "country_id", label: "Country", kind: "choice", from: "countries" },
       { key: "city_id", label: "City", kind: "choice", from: "cities", hint: "choose the country first" },
       { key: "brand_type_id", label: "Brand type", kind: "choice", from: "brand_types" },
       description,
-      { key: "history", label: "History", kind: "area", max: 10000 },
+      { key: "history", label: "History", kind: "rich", max: 10000 },
+      { key: "heritage", label: "Heritage", kind: "rich", max: 10000 },
       { key: "founded_year", label: "Year founded", kind: "number", min: 1000, max: 2100 },
       { key: "website", label: "Website", kind: "text", hint: "starts with https://", max: 300 },
+    ],
+  },
+  regions: {
+    title: "Regions",
+    one: "region",
+    about: { label: "Continent", select: "about:continents!continent_id(name)" },
+    fields: [
+      name(),
+      { key: "continent", label: "Continent", kind: "text", required: true, suggest: "continents", hint: "choose one or type a new one", max: 120 },
+      active("when off, its name and filter are hidden; the products stay"),
+      { key: "image", label: "Picture", kind: "picture" },
+      { key: "description", label: "Geographical description", kind: "area", max: 5000 },
+      { key: "cultural_description", label: "Cultural description", kind: "area", max: 5000 },
     ],
   },
   countries: {
@@ -44,6 +65,7 @@ export const LISTS = {
       { key: "code", label: "Code", kind: "text", hint: "two letters, such as AE", max: 2 },
       { key: "region", label: "Region", kind: "text", required: true, suggest: "regions", hint: "choose one or type a new one", max: 120 },
       { key: "continent", label: "Continent of the new region", kind: "text", suggest: "continents", max: 120 },
+      active("when off, its name and filter are hidden; the products stay"),
       description,
     ],
   },
@@ -51,7 +73,7 @@ export const LISTS = {
     title: "Cities",
     one: "city",
     about: { label: "Country", select: "about:countries!country_id(name)" },
-    fields: [name(), { key: "country_id", label: "Country", kind: "choice", from: "countries", required: true }, description],
+    fields: [name(), { key: "country_id", label: "Country", kind: "choice", from: "countries", required: true }, active("when off, its name is hidden; the products stay"), description],
   },
   families: {
     title: "Fragrance families",
@@ -67,25 +89,45 @@ export const LISTS = {
 export type ListName = keyof typeof LISTS;
 export const isList = (v: unknown): v is ListName => typeof v === "string" && Object.hasOwn(LISTS, v);
 export const listInfo = (list: ListName): ListInfo => LISTS[list];
+export const hasState = (list: ListName) => listInfo(list).fields.some((f) => f.key === "active");
 export const hasOrder = (list: ListName) => listInfo(list).fields.includes(position);
 
 export type Values = Record<string, string>; // what the form holds, by column
 export type Errors = Record<string, string>;
-export type Choice = { id: string; name: string; country?: string };
+export type Choice = { id: string; name: string; country?: string; region?: string };
 export type Choices = Record<string, Choice[]>; // by column
 export type Usage = { what: string; count: number }[];
-export type Item = { id: string; name: string; about: string; usage: Usage };
+export type Item = { id: string; name: string; about: string; usage: Usage; marks: string[] };
 
-const many: Record<string, string> = { product: "products", brand: "brands", city: "cities", family: "families" };
+const many: Record<string, string> = { product: "products", brand: "brands", country: "countries", city: "cities", family: "families" };
 /** "20 products", or "1 brand and 2 cities". Empty when nothing uses it. */
 export const usageText = (usage: Usage) => usage.map((u) => `${u.count} ${u.count === 1 ? u.what : many[u.what]}`).join(" and ");
 
+type Row = Record<string, string | number | boolean | null | Record<string, RichDoc>>;
+
 /** Checks what was typed. Gives the columns to store, or an error for each wrong field. */
-export function parseItem(list: ListName, input: Record<string, unknown>): { ok: true; row: Record<string, string | number | null> } | { ok: false; errors: Errors } {
-  const row: Record<string, string | number | null> = {};
+export function parseItem(list: ListName, input: Record<string, unknown>): { ok: true; row: Row } | { ok: false; errors: Errors } {
+  const row: Row = {};
+  const rich: Record<string, RichDoc> = {};
   const errors: Errors = {};
   for (const f of listInfo(list).fields) {
     const raw = typeof input[f.key] === "string" ? (input[f.key] as string) : "";
+    if (f.kind === "check") {
+      row[f.key] = raw === "yes";
+      continue;
+    }
+    if (f.kind === "rich") {
+      try {
+        const { plain, doc } = parseRich(raw, f.max!);
+        row[f.key] = plain;
+        if (doc) rich[f.key] = doc;
+        row.rich = rich;
+      } catch (message) {
+        if (typeof message !== "string") throw message;
+        errors[f.key] = message;
+      }
+      continue;
+    }
     // A longer text may have line breaks; everything else is one line.
     const value = f.kind === "area" ? raw.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").trim() : raw.replace(/[\u0000-\u001f\u007f\s]+/g, " ").trim();
     if (!value && f.required) errors[f.key] = `${f.label} is needed.`;

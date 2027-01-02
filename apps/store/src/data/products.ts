@@ -1,7 +1,7 @@
 // What only the store needs on top of the shared product data. Products come from Supabase, a page at a time.
 import type { Product } from "@perfume/shared";
 
-export { allNotes, canBuy, inStock, mainSize, maxQty, sizeLabel, money, whyNot, type Product, type Size } from "@perfume/shared";
+export { allNotes, canBuy, categoryLabel, categoryName, inStock, mainSize, maxQty, sizeLabel, money, whyNot, type Product, type Size } from "@perfume/shared";
 
 /** Product photos are shown as they are, without resizing. */
 export const isRemote = (src: string) => src.startsWith("https://");

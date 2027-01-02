@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { MotionConfig } from "motion/react";
 import { CatalogProvider } from "@/components/catalog";
-import { bagProducts } from "@/lib/actions";
+import { productsNow } from "@/lib/actions";
 import { useCart } from "@/lib/cart";
 
 type Props = { children: React.ReactNode; brands: number; categories: string[]; total: number };
@@ -22,7 +22,7 @@ export function Providers({ children, ...catalog }: Props) {
     let current = true;
     const read = () => {
       if (!slugs) return;
-      bagProducts(slugs.split(" "))
+      productsNow(slugs.split(" "))
         .then((products) => current && useCart.getState().sync(products))
         .catch(() => {});
     };

@@ -48,7 +48,7 @@ export function PhotosField({ label, note, value, max, error, disabled, onChange
       {value.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-3">
           {value.map((src, i) => (
-            <li key={src} className="w-24">
+            <li key={`${src} ${value.indexOf(src) === i ? "" : i}`} className="w-24">
               <Image src={src} alt={`${label} ${i + 1}`} width={96} height={120} unoptimized className="h-30 w-24 rounded-lg bg-blush object-cover" />
               <div className="mt-1 flex justify-between text-sm">
                 <button type="button" disabled={i === 0} aria-label={`Move picture ${i + 1} earlier`} onClick={() => onChange((l) => l.toSpliced(i - 1, 2, src, l[i - 1]))} className="min-h-9 rounded-full px-3 hover:bg-blush">

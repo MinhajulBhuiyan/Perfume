@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductPhoto } from "@/components/product/photo";
-import { findProducts, getBrands } from "@/lib/catalog";
+import { getBrandPictures, getBrands } from "@/lib/catalog";
+import { extra, main } from "@/lib/parts";
 
 export const metadata: Metadata = { title: "Brands", description: "Browse perfumes by brand." };
 
 export default async function BrandsPage() {
-  const brands = await getBrands();
+  const brands = await main("Brands page, the list of brands", getBrands());
   // One picture for each brand: its newest perfume.
-  const tiles = await Promise.all(brands.map(async (b) => ({ ...b, product: (await findProducts({ brand: b.name, sort: "newest", perPage: 1 })).products[0] })));
+  const pictures = await extra("Brands page, pictures of the brands", getBrandPictures(brands.map((b) => b.name)));
+  const tiles = brands.map((b, i) => ({ ...b, product: pictures?.[i] }));
   return (
     <div className="shell pt-26 pb-16 md:pb-24">
       <h1 className="type-h1 mb-10">Brands</h1>

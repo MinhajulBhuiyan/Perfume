@@ -4,54 +4,19 @@ import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
-import type { Choice, Facets } from "@perfume/shared/server";
+import type { Choice, Facets, Place } from "@perfume/shared/server";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Photo } from "@/components/product/photo";
 import { ProductCard } from "@/components/product/product-card";
-import type { Product } from "@/data/products";
+import { categoryLabel, type Product } from "@/data/products";
+import type { NoResults } from "@/lib/catalog";
+import { countFilters, noFilters, several, shopHref, sorts, type Filters, type Several } from "./filters";
+import { Nothing } from "./no-results";
 import { Pages } from "./pages";
 
-const sorts = {
-  newest: "Newest",
-  low: "Price: low to high",
-  high: "Price: high to low",
-};
+const NO_FACETS: Facets = { brands: [], categories: [], families: [], types: [], notes: [], collections: [], countries: [], regions: [], concentrations: [], seasons: [], occasions: [], ml: [], max: [], stock: 0 };
 const TOP_NOTES = 12; // the rest are found with the search box
-
-export type Filters = {
-  q: string;
-  brand: string;
-  category: string;
-  families: string[];
-  types: string[];
-  notes: string[];
-  collections: string[];
-  ml: number[];
-  max: number | null;
-  inStock: boolean;
-  sort: keyof typeof sorts;
-  page: number;
-};
-const none: Partial<Filters> = { q: "", brand: "", category: "", families: [], types: [], notes: [], collections: [], ml: [], max: null, inStock: false };
-
-const href = (f: Filters) => {
-  const params = new URLSearchParams();
-  const set = (key: string, ...values: (string | number)[]) => values.forEach((v) => v && params.append(key, String(v)));
-  set("q", f.q);
-  set("brand", f.brand);
-  set("category", f.category);
-  set("family", ...f.families);
-  set("type", ...f.types);
-  set("note", ...f.notes);
-  set("collection", ...f.collections);
-  set("ml", ...f.ml);
-  set("max", f.max ?? "");
-  set("stock", f.inStock ? 1 : "");
-  set("sort", f.sort === "newest" ? "" : f.sort);
-  set("page", f.page > 1 ? f.page : "");
-  const query = params.toString();
-  return query ? `/shop?${query}` : "/shop";
-};
+const GENDER = ["For Him", "For Her", "Unisex"]; // the categories that say who it is for
 
 /** The choices of one filter. What is chosen stays, also when nothing matches it any more, so that it can be taken off. */
 const withChosen = (choices: Choice[], chosen: (string | number)[]): Choice[] => [
@@ -81,10 +46,18 @@ function Group({ title, choices, on, pick, label = (name) => name, children }: G
   );
 }
 
-type Props = { products: Product[]; total: number; facets: Facets; pages: number; filters: Filters };
+type Props = {
+  products: Product[];
+  total: number;
+  facets?: Facets; // missing when they could not be read: then there is no filter panel, only the list
+  pages: number;
+  filters: Filters;
+  place?: Place; // the one region or country that is chosen
+  help?: NoResults; // when nothing was found
+};
 
 /** The filters live in the address, and the server fetches only the page being shown. */
-export function ShopView({ products: shown, total, facets, pages, filters: current }: Props) {
+export function ShopView({ products: shown, total, facets: read, pages, filters: current, place, help }: Props) {
   const router = useRouter();
   const [busy, start] = useTransition();
   // What was just clicked counts at once, so that the next click adds to it before the server has answered.
@@ -95,7 +68,7 @@ export function ShopView({ products: shown, total, facets, pages, filters: curre
     const next = { ...filters, page: 1, ...change };
     start(() => {
       setFilters(next);
-      router.replace(href(next), { scroll });
+      router.replace(shopHref(next), { scroll });
     });
   };
 
@@ -116,29 +89,36 @@ export function ShopView({ products: shown, total, facets, pages, filters: curre
   const clear = () => {
     setText("");
     setNoteText("");
-    go(none);
+    go({ q: "", ...noFilters });
   };
 
   // What is narrowing the list, each with the change that removes it.
   const chosen: [string, Partial<Filters>][] = [];
   if (filters.q) chosen.push([`“${filters.q}”`, { q: "" }]);
   if (brand) chosen.push([brand, { brand: "" }]);
-  for (const key of ["collections", "families", "types", "notes"] as const) {
+  if (category && !read) chosen.push([categoryLabel(category), { category: "" }]); // otherwise it is in the row of categories
+  for (const key of several) {
     for (const name of filters[key]) chosen.push([name, { [key]: toggle(filters[key], name) }]);
   }
   for (const ml of filters.ml) chosen.push([`${ml} ml`, { ml: toggle(filters.ml, ml) }]);
   if (max) chosen.push([`Up to £${max}`, { max: null }]);
   if (filters.inStock) chosen.push(["In stock", { inStock: false }]);
-  const active = chosen.length + (category ? 1 : 0) - (filters.q ? 1 : 0);
+  const active = countFilters(filters);
 
+  const facets = read ?? NO_FACETS;
   const brands = withChosen(facets.brands, [brand]);
-  const categories = withChosen(facets.categories, [category]);
+  const categories = read ? withChosen(facets.categories, [category]) : [];
   const wanted = noteText.trim().toLowerCase();
   const notes = withChosen(facets.notes, filters.notes);
   const shownNotes = wanted ? notes.filter((n) => n.name.toLowerCase().includes(wanted)).slice(0, TOP_NOTES * 2) : notes.filter((n, i) => i < TOP_NOTES || filters.notes.includes(n.name));
   const collection = filters.collections.length === 1 ? facets.collections.find((c) => c.name === filters.collections[0]) : undefined;
+  // What the page is about: a collection, or a place.
+  const about = collection ? { ...collection, culture: "" } : place;
+  const ofGender = (c: Choice) => GENDER.includes(c.name);
+  const pickCategory = { on: (c: string) => category === c, pick: (c: string) => go({ category: category === c ? "" : c }), label: categoryLabel };
 
-  const several = (key: "families" | "types" | "notes" | "collections") => ({
+  const choice = (key: Several) => ({
+    choices: key === "notes" ? shownNotes : withChosen(facets[key], filters[key]),
     on: (name: string) => filters[key].includes(name),
     pick: (name: string) => go({ [key]: toggle(filters[key], name) }),
   });
@@ -152,16 +132,17 @@ export function ShopView({ products: shown, total, facets, pages, filters: curre
   return (
     <div className="pt-18">
       <header className="shell flex flex-wrap items-center gap-6 py-8 md:gap-10 md:py-12">
-        {collection?.image && <Photo src={collection.image} alt="" sizes="160px" className="size-28 shrink-0 rounded-2xl md:size-40" />}
+        {about?.image && <Photo src={about.image} alt="" sizes="160px" className="size-28 shrink-0 rounded-2xl md:size-40" />}
         <div className="max-w-2xl">
-          <h1 className="type-h1">{collection?.name || brand || category || "All perfumes"}</h1>
-          {collection?.description && <p className="mt-3 whitespace-pre-line text-muted-foreground">{collection.description}</p>}
+          <h1 className="type-h1">{about?.name || brand || categoryLabel(category) || "All perfumes"}</h1>
+          {about?.description && <p className="mt-3 whitespace-pre-line text-muted-foreground">{about.description}</p>}
+          {about?.culture && <p className="mt-3 whitespace-pre-line text-muted-foreground">{about.culture}</p>}
         </div>
       </header>
 
       <div className="sticky top-18 z-20 border-y bg-background">
         <div className="shell flex flex-wrap items-center gap-2 py-3">
-          <Sheet>
+          {read && <Sheet>
             <SheetTrigger className="chip flex items-center gap-2">
               <SlidersHorizontal className="size-4" /> Filter{active > 0 && ` (${active})`}
             </SheetTrigger>
@@ -181,13 +162,15 @@ export function ShopView({ products: shown, total, facets, pages, filters: curre
                     In stock only <span className="type-small text-muted-foreground">{facets.stock}</span>
                   </label>
                 )}
-                <Group title="Category" choices={categories} on={(c) => category === c} pick={(c) => go({ category: category === c ? "" : c })} />
-                <Group title="Collection" choices={withChosen(facets.collections, filters.collections)} {...several("collections")} />
+                <Group title="Gender" choices={categories.filter(ofGender)} {...pickCategory} />
+                <Group title="Category" choices={categories.filter((c) => !ofGender(c))} {...pickCategory} />
+                <Group title="Collection" {...choice("collections")} />
                 <Group title="Price" choices={withChosen(facets.max, [max ?? ""])} on={(p) => max === Number(p)} pick={(p) => go({ max: max === Number(p) ? null : Number(p) })} label={(p) => `Up to £${p}`} />
                 <Group title="Size" choices={withChosen(facets.ml, filters.ml)} on={(ml) => filters.ml.includes(Number(ml))} pick={(ml) => go({ ml: toggle(filters.ml, Number(ml)) })} label={(ml) => `${ml} ml`} />
-                <Group title="Product type" choices={withChosen(facets.types, filters.types)} {...several("types")} />
-                <Group title="Fragrance family" choices={withChosen(facets.families, filters.families)} {...several("families")} />
-                <Group title="Notes" choices={shownNotes} {...several("notes")}>
+                <Group title="Product type" {...choice("types")} />
+                <Group title="Concentration" {...choice("concentrations")} />
+                <Group title="Fragrance family" {...choice("families")} />
+                <Group title="Notes" {...choice("notes")}>
                   {notes.length > TOP_NOTES && (
                     <>
                       <label className="field mb-3 flex items-center gap-2">
@@ -198,20 +181,24 @@ export function ShopView({ products: shown, total, facets, pages, filters: curre
                     </>
                   )}
                 </Group>
+                <Group title="Season" {...choice("seasons")} />
+                <Group title="Occasion" {...choice("occasions")} />
+                <Group title="Country" {...choice("countries")} />
+                <Group title="Region" {...choice("regions")} />
               </div>
               <div className="flex gap-2 border-t p-4">
                 <button type="button" className="btn btn-line flex-1 !px-3" onClick={clear}>Clear all</button>
                 <SheetClose className="btn btn-solid flex-1 !px-3">Show {total}</SheetClose>
               </div>
             </SheetContent>
-          </Sheet>
-          {brandSelect("chip hidden w-44 min-w-0 bg-background text-center md:block")}
+          </Sheet>}
+          {read && brandSelect("chip hidden w-44 min-w-0 bg-background text-center md:block")}
           <select value={sort} onChange={(e) => go({ sort: e.target.value as keyof typeof sorts })} aria-label="Sort by" className="chip ml-auto min-w-0 bg-background text-center max-sm:flex-1 max-sm:px-3">
-            {Object.entries(sorts).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {Object.entries(sorts).map(([value, label]) => <option key={value} value={value}>{value === "newest" && filters.q ? "Best match" : label}</option>)}
           </select>
           <label className="field flex w-full items-center gap-2 sm:w-60">
             <Search className="size-4 shrink-0" />
-            <input value={text} maxLength={80} onChange={(e) => setText(e.target.value)} placeholder="Name, brand or note" aria-label="Search by name, brand or note" className="w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground" />
+            <input value={text} maxLength={80} onChange={(e) => setText(e.target.value)} placeholder="Name, brand or note" aria-label="Search by name, brand, place, family or note" className="w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground" />
           </label>
         </div>
       </div>
@@ -220,7 +207,7 @@ export function ShopView({ products: shown, total, facets, pages, filters: curre
         <nav aria-label="Category" className="shell flex gap-2 overflow-x-auto pt-4 pb-1">
           {["", ...categories.map((c) => c.name)].map((c) => (
             <button key={c} type="button" className="chip shrink-0 !min-h-10" aria-pressed={category === c} onClick={() => go({ category: c })}>
-              {c || "All"}
+              {categoryLabel(c) || "All"}
             </button>
           ))}
         </nav>
@@ -246,12 +233,16 @@ export function ShopView({ products: shown, total, facets, pages, filters: curre
             </AnimatePresence>
           </ul>
         ) : (
-          <div className="py-24 text-center">
-            <p className="type-h2">Nothing matches yet.</p>
-            <button type="button" className="btn btn-line mt-8" onClick={clear}>Clear filters</button>
-          </div>
+          <Nothing
+            q={current.q}
+            help={help ?? { close: [], unfiltered: 0 }}
+            filtered={countFilters(current) > 0}
+            onSearch={(q) => { setText(q); go({ q }); }}
+            onClear={clear}
+            onUnfilter={() => go(noFilters)}
+          />
         )}
-        <Pages page={page} pages={pages} href={(n) => href({ ...filters, page: n })} onGo={(n) => go({ page: n }, true)} />
+        <Pages page={page} pages={pages} href={(n) => shopHref({ ...filters, page: n })} onGo={(n) => go({ page: n }, true)} />
       </div>
     </div>
   );

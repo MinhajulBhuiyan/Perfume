@@ -4,6 +4,7 @@ import type { Options, ProductField, Value, Values } from "@perfume/shared/produ
 import { NotePicker } from "./note-picker";
 import { PhotoField } from "./photo-field";
 import { PhotosField } from "./photos-field";
+import { RichField } from "./rich-field";
 
 /** Beside a field that customers never see. */
 const Internal = () => <span className="ml-2 inline-block rounded-full bg-cream px-2 text-xs font-normal text-ink-soft">Only in the admin</span>;
@@ -41,6 +42,8 @@ export function ProductFieldInput({ field: f, prefix = "", values, options, erro
   if (f.kind === "picture") return <PhotoField label={f.label} note={note} value={value as string} error={error} disabled={uploading} onChange={set} onError={onError} onBusy={onBusy} />;
   if (f.kind === "pictures")
     return <PhotosField label={f.label} note={note} value={value as string[]} max={f.max!} error={error} disabled={uploading} onChange={(change) => onChange(f.key, (old) => change(old as string[]))} onError={onError} onBusy={onBusy} />;
+
+  if (f.kind === "rich") return <RichField id={id} label={f.label} value={value as string} error={error} disabled={uploading} onChange={set} onBusy={onBusy} />;
 
   if (f.kind === "check")
     return (

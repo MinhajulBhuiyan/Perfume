@@ -1,11 +1,12 @@
 // What the shop reads from Supabase, with the public key. Filters, prices and what is for sale are decided in the
-// database (supabase/migrations/0006_shop.sql). SKU, cost, supplier and stock limits cannot be read with this key.
+// database (supabase/migrations/0008_client_wishes.sql). SKU, cost, supplier and stock limits cannot be read with this key.
 // Everything here throws when the database cannot be reached.
 import type { Product } from "./products.ts";
-import { failed, fromRow, likeText, readRows, shopClient as db, type Row } from "./supabase.ts";
+import type { RichDoc } from "./rich.ts";
+import { failed, fromRow, readRows, shopClient as db, type Row } from "./supabase.ts";
 
 export type ShopFilters = {
-  q?: string; // words from the name, brand or notes, in any order
+  q?: string; // words from the name, brand, place, family, notes or description, in any order
   brand?: string;
   category?: string;
   // Several of one kind: any of them.
@@ -13,6 +14,11 @@ export type ShopFilters = {
   types?: string[];
   notes?: string[];
   collections?: string[];
+  countries?: string[];
+  regions?: string[];
+  concentrations?: string[];
+  seasons?: string[];
+  occasions?: string[];
   ml?: number[];
   max?: number | null; // pounds
   inStock?: boolean;
@@ -22,21 +28,31 @@ export type ShopQuery = ShopFilters & {
   recommended?: boolean;
   slugs?: string[]; // these products, also when they are not for sale
   exclude?: string; // a slug to leave out
-  sort?: "newest" | "low" | "high" | "featured" | "best";
+  like?: string; // only products with the same family or notes as this slug
+  sort?: "newest" | "low" | "high" | "featured" | "best"; // newest: with words or "like", the best match comes first
   page?: number; // from 1
   perPage?: number; // at most 100
 };
 
 const filled = (list?: unknown[]) => (list?.length ? list : undefined);
+const typed = (q = "") => q.slice(0, 80).toLowerCase().replace(/[\s,;]+/g, " ").trim();
+const wordsOf = (q?: string) => typed(q).split(" ").filter(Boolean).slice(0, 8);
 /** In the form that the database functions take. What is undefined is left out. */
 const filter = (q: ShopQuery) => ({
-  words: filled(q.q?.trim().slice(0, 80).split(/\s+/).filter(Boolean).slice(0, 8).map(likeText)),
+  find: filled(wordsOf(q.q)),
+  q: typed(q.q) || undefined,
+  like: q.like || undefined,
   brand: q.brand || undefined,
   category: q.category || undefined,
   families: filled(q.families),
   types: filled(q.types),
   notes: filled(q.notes),
   collections: filled(q.collections),
+  countries: filled(q.countries),
+  regions: filled(q.regions),
+  concentrations: filled(q.concentrations),
+  seasons: filled(q.seasons),
+  occasions: filled(q.occasions),
   ml: filled(q.ml),
   max: q.max || undefined,
   stock: q.inStock || undefined,
@@ -48,12 +64,13 @@ const filter = (q: ShopQuery) => ({
 
 // What a card needs, and the columns to sort by: Supabase sorts only by what is read.
 const CARD =
-  "id, slug, name, tagline, description, top_notes, heart_notes, base_notes, how_to_wear, image, notes_image, photos, visible, best_seller, added_order, new_arrival, popular, brand, family, second_family, categories, sizes, featured, from_price";
+  "id, slug, name, tagline, description, top_notes, heart_notes, base_notes, how_to_wear, image, notes_image, photos, visible, best_seller, added_order, new_arrival, popular, brand, family, second_family, categories, sizes, featured, from_price, rank";
 
 export async function shopFind(query: ShopQuery): Promise<{ products: Product[]; total: number }> {
   const perPage = Math.min(100, Math.max(1, query.perPage ?? 24));
   const page = Math.max(1, Math.floor(query.page ?? 1));
-  let request = db().rpc("shop_find", { f: filter(query) }, { count: "exact" }).select(CARD);
+  let request = db().rpc("shop_list", { f: filter(query) }, { count: "exact" }).select(CARD);
+  if (!query.sort || query.sort === "newest") request = request.order("rank");
   if (query.sort === "low" || query.sort === "high") request = request.order("from_price", { ascending: query.sort === "low" });
   if (query.sort === "featured") request = request.order("featured", { ascending: false });
   if (query.sort === "best") request = request.order("best_seller", { ascending: false });
@@ -65,6 +82,32 @@ export async function shopFind(query: ShopQuery): Promise<{ products: Product[];
   return { products, total: count ?? 0 };
 }
 
+/** One product in the short list of everything that is for sale. */
+export type Entry = {
+  slug: string;
+  brand: string;
+  categories: string[];
+  family: string;
+  families: string[];
+  from_price: number;
+  featured: boolean;
+  best_seller: boolean;
+  recommended: boolean;
+};
+
+/** Everything that is for sale, newest first: one question instead of one for each brand, category and family. */
+export async function shopIndex(): Promise<Entry[]> {
+  const STEP = 1000; // Supabase gives no more rows at once
+  const all: Entry[] = [];
+  for (let from = 0; ; from += STEP) {
+    const { data, error } = await db().from("shop_products").select("slug, brand, categories, family, families, from_price, featured, best_seller, recommended").eq("listed", true)
+      .order("added_order", { ascending: false }).order("id").range(from, from + STEP - 1);
+    if (error) throw failed(error);
+    all.push(...(data as Entry[]));
+    if (data.length < STEP) return all;
+  }
+}
+
 export type Choice = { name: string; count: number };
 export type Facets = {
   brands: Choice[];
@@ -73,6 +116,11 @@ export type Facets = {
   types: Choice[];
   notes: Choice[]; // the most used first
   collections: (Choice & { description: string; image: string })[];
+  countries: Choice[];
+  regions: Choice[];
+  concentrations: Choice[];
+  seasons: Choice[];
+  occasions: Choice[];
   ml: Choice[];
   max: Choice[];
   stock: number; // how many are in stock
@@ -93,6 +141,7 @@ export type Details = Record<
   | "story" | "inspiration" | "scent_journey" | "why_special" | "pairings" | "seo_title" | "meta_description" | "keywords" | "social_image" | "canonical_url",
   string
 > & {
+  rich: Record<string, RichDoc>; // the formatted version of the texts that have one
   alcohol_free: boolean | null;
   highlights: string[];
   seasons: string[];
@@ -114,11 +163,11 @@ export async function shopProduct(slug: string): Promise<{ product: Product; det
   return { product: parsed.product, details: data as Details };
 }
 
-export type ShopBrand = { name: string; slug: string; logo: string; description: string; history: string; founded_year: number | null; website: string; type: string; country: string; city: string; total: number };
+export type ShopBrand = { name: string; slug: string; logo: string; description: string; history: string; founded_year: number | null; website: string; type: string; country: string; city: string; total: number; cover_image: string; heritage: string; rich: Record<string, RichDoc>; featured: boolean; region: string };
 
-/** The brands with something for sale. */
+/** The brands with something for sale, featured ones first. */
 export async function shopBrands(): Promise<ShopBrand[]> {
-  const { data, error } = await db().from("shop_brands").select("*").order("name");
+  const { data, error } = await db().from("shop_brands").select("*").order("featured", { ascending: false }).order("name");
   if (error) throw failed(error);
   return data as ShopBrand[];
 }
@@ -132,4 +181,38 @@ export async function shopLists(): Promise<{ categories: string[]; orvel: string
   const error = categories.error ?? families.error;
   if (error) throw failed(error);
   return { categories: categories.data!.map((r) => r.name as string), orvel: families.data!.map((r) => r.name as string) };
+}
+
+export type Suggestion = { kind: "brand" | "family" | "note" | "country" | "region"; name: string; slug: string; count: number };
+
+/** Brands, families, notes and places that start with what is typed. */
+export async function shopSuggest(q: string): Promise<Suggestion[]> {
+  const text = typed(q);
+  if (text.length < 2) return [];
+  const { data, error } = await db().rpc("shop_suggest", { q: text });
+  if (error) throw failed(error);
+  return data as Suggestion[];
+}
+
+/** For a search without results: the same search with the words the shop does have, when they are spelled almost alike. */
+export async function shopClose(q: string): Promise<Choice[]> {
+  const words = wordsOf(q);
+  const { data, error } = await db().rpc("shop_close", { words });
+  if (error) throw failed(error);
+  const near = data as { word: string; found: string; score: number }[];
+  const best = (w: string) => near.find((n) => n.word === w)?.found;
+  const tries = words.length === 1 ? near.map((n) => n.found) : [words.map((w) => best(w) ?? w).join(" "), ...words.map((w) => best(w) ?? w)];
+  const found = await Promise.all(
+    [...new Set(tries)].filter((t) => t !== words.join(" ")).slice(0, 4).map(async (name) => ({ name, count: (await shopFind({ q: name, perPage: 1 })).total })),
+  );
+  return found.filter((f) => f.count).slice(0, 3);
+}
+
+export type Place = { name: string; image: string; description: string; culture: string };
+
+/** What the panel says about a region or country. */
+export async function shopPlace(list: "regions" | "countries", name: string): Promise<Place | undefined> {
+  const { data, error } = await db().from(list).select("name, image, description, cultural_description").eq("name", name).maybeSingle();
+  if (error) throw failed(error);
+  return data ? { name: data.name, image: data.image, description: data.description, culture: data.cultural_description } : undefined;
 }

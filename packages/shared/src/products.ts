@@ -42,6 +42,12 @@ export type Product = {
 export const mainSize = (p: Product): Size | undefined => p.sizes.filter((s) => !s.discontinued).sort((a, b) => a.price - b.price)[0] ?? p.sizes[0];
 export const allNotes = (p: Product) => [...p.notes.top, ...p.notes.heart, ...p.notes.base];
 export const inStock = (s: Size) => s.stock === null || s.stock > 0;
+const LABELS: Record<string, string> = { "For Him": "Men", "For Her": "Women" };
+/** How a category is shown. The database and links keep the names "For Him" and "For Her". */
+export const categoryLabel = (name: string) => LABELS[name] ?? name;
+/** The name in the database, also for a link that says "Men". */
+export const categoryName = (label: string) => Object.keys(LABELS).find((name) => LABELS[name] === label) ?? label;
+
 export const canBuy = (s: Size) => !s.discontinued && (inStock(s) || s.backorder);
 /** Why a size cannot be bought, in a few words. Empty when it can. */
 export const whyNot = (s: Size) => (s.discontinued ? "Discontinued" : canBuy(s) ? "" : "Out of stock");

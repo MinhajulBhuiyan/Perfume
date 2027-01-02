@@ -1,10 +1,10 @@
 // The panel's product form and inventory in Supabase. Server only, with the secret key.
-import { check, ListError } from "./list-store.ts";
+import { check, ListError, withState } from "./list-store.ts";
 import {
   changesOf, emptyProduct, emptySize, parseProductForm, PRIVATE_FIELDS, PRODUCT_FIELDS, readProduct, SIZE_FIELDS,
   type Errors, type Option, type Options, type ProductChanges, type ProductValues, type Source, type StockRow,
 } from "./product-fields.ts";
-import { sizeLabel } from "./products.ts";
+import { categoryLabel, sizeLabel } from "./products.ts";
 import { adminClient as db, likeText } from "./supabase.ts";
 
 export async function getProductForm(id: string): Promise<ProductValues | undefined> {
@@ -20,12 +20,13 @@ const sources: Source[] = [...byPosition, "brands", "markets", "countries", "cit
 export async function getProductOptions(): Promise<Options> {
   const found = await Promise.all(
     sources.map(async (table): Promise<[Source, Option[]]> => {
-      let request = db().from(table).select(table === "cities" ? "id, name, country_id" : "id, name");
+      const places = ["brands", "countries", "cities"].includes(table);
+      let request = db().from(table).select(`id, name${places ? ", active" : ""}${table === "cities" ? ", country_id" : ""}`);
       if (byPosition.includes(table)) request = request.order("position");
       const { data, error } = await request.order("name");
       check(error);
-      const rows = (data ?? []) as unknown as { id: number; name: string; country_id?: number }[];
-      return [table, rows.map((r) => ({ id: String(r.id), name: r.name, ...(r.country_id ? { country: String(r.country_id) } : {}) }))];
+      const rows = (data ?? []) as unknown as { id: number; name: string; active?: boolean; country_id?: number }[];
+      return [table, rows.map((r) => ({ id: String(r.id), name: withState(table === "categories" ? categoryLabel(r.name) : r.name, r.active), ...(r.country_id ? { country: String(r.country_id) } : {}) }))];
     }),
   );
   return Object.fromEntries(found) as Options;
@@ -46,6 +47,7 @@ async function freeSlug(name: string) {
 }
 
 const pick = (row: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.map((k) => [k, row[k]]));
+const isRich = new Set(PRODUCT_FIELDS.filter((f) => f.kind === "rich").map((f) => f.key));
 const isMany = new Set(PRODUCT_FIELDS.filter((f) => f.kind === "many").map((f) => f.key));
 const sizeKeys = new Set(SIZE_FIELDS.map((f) => f.key));
 const privateKeys = new Set(PRIVATE_FIELDS.map((f) => f.key));
@@ -65,6 +67,7 @@ export async function saveProductForm(id: string | null, changes: ProductChanges
   if (Object.keys(errors).length) return errors;
 
   const keys = id ? Object.keys(changesOf(merged, before)) : PRODUCT_FIELDS.map((f) => f.key);
+  if (keys.some((k) => isRich.has(k))) keys.push("rich"); // the formatted versions are kept together
   const sizes = changes.sizes.map((s, i) => {
     const changed = s.id ? Object.keys(changesOf(mergedSizes[i], old.get(s.id)!)) : Object.keys(mergedSizes[i]);
     const fields = changed.filter((k) => sizeKeys.has(k));

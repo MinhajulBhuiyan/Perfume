@@ -4,8 +4,9 @@ import { Hero } from "@/components/home/hero";
 import { Orvel } from "@/components/orvel/orvel-section";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductPhoto } from "@/components/product/photo";
-import type { Product } from "@/data/products";
-import { findProducts, getBrands, getLists, getOrvelGroups } from "@/lib/catalog";
+import { categoryLabel, type Product } from "@/data/products";
+import { getBrands, getLists, getOrvelGroups, getShelves } from "@/lib/catalog";
+import { extra } from "@/lib/parts";
 
 function Row({ id, title, href, products }: { id: string; title: string; href: string; products: Product[] }) {
   if (!products.length) return null;
@@ -25,16 +26,18 @@ function Row({ id, title, href, products }: { id: string; title: string; href: s
 }
 
 export default async function Home() {
-  const { categories: names } = await getLists();
-  const [orvel, brands, newest, cheap, ...groups] = await Promise.all([
-    getOrvelGroups(),
-    getBrands(),
-    // Featured products come first, then the newest.
-    findProducts({ sort: "featured", perPage: 8 }),
-    findProducts({ max: 10, sort: "featured", perPage: 4 }),
-    ...names.map((category) => findProducts({ category, sort: "newest", perPage: 1 })),
+  const lists = await extra("home page, names of the categories", getLists());
+  const [shelves, orvel, brands] = await Promise.all([
+    extra("home page, new arrivals, £10 and under and category pictures", getShelves(lists?.categories ?? [])),
+    extra("home page, oval section", getOrvelGroups()),
+    extra("home page, brands", getBrands()),
   ]);
-  const categories = names.map((name, i) => ({ name, total: groups[i].total, product: groups[i].products[0] })).filter((c) => c.product);
+  // Every section here is an extra, but a page without any of them is not a page.
+  if (!shelves && !orvel && !brands) {
+    console.error("[shop] TRY AGAIN SHOWN: home page. Reason: none of its parts could be read");
+    throw new Error("The home page could not be read.");
+  }
+  const categories = shelves?.categories ?? [];
 
   return (
     <>
@@ -47,7 +50,7 @@ export default async function Home() {
               <li key={c.name}>
                 <Link href={`/shop?category=${encodeURIComponent(c.name)}`} className="group block text-center">
                   <ProductPhoto product={c.product} sizes="(min-width: 1024px) 25vw, 50vw" className="aspect-square overflow-hidden rounded-full" imageClassName="scale-[0.72] group-hover:scale-[0.76]" />
-                  <span className="type-h3 mt-3 block"><span className="link">{c.name}</span></span>
+                  <span className="type-h3 mt-3 block"><span className="link">{categoryLabel(c.name)}</span></span>
                   <span className="type-small text-muted-foreground">{c.total} perfumes</span>
                 </Link>
               </li>
@@ -56,11 +59,11 @@ export default async function Home() {
         </nav>
       )}
 
-      <Row id="new" title="New arrivals" href="/shop" products={newest.products} />
-      {orvel.length > 0 && <Orvel groups={orvel} />}
-      <Row id="cheap" title="£10 and under" href="/shop?max=10" products={cheap.products} />
+      <Row id="new" title="New arrivals" href="/shop" products={shelves?.newest ?? []} />
+      {orvel && orvel.length > 0 && <Orvel groups={orvel} />}
+      <Row id="cheap" title="£10 and under" href="/shop?max=10" products={shelves?.cheap ?? []} />
 
-      {brands.length > 0 && (
+      {brands && brands.length > 0 && (
         <section id="brands" className="shell section-pad !pt-0 scroll-mt-24" aria-labelledby="brands-title">
           <h2 id="brands-title" className="type-h2 mb-10 text-center">Shop by brand</h2>
           <ul className="flex flex-wrap justify-center gap-2">

@@ -4,16 +4,24 @@ import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   changesOf, emptyProduct, emptySize, MAX_SIZES, PRIVATE_FIELDS, PRODUCT_FIELDS, SECTIONS, SIZE_FIELDS, tabOf, TABS,
-  type Errors, type Options, type ProductField, type ProductValues, type Tab, type Value, type Values,
+  type Errors, type Option, type Options, type ProductField, type ProductValues, type Tab, type Value, type Values,
 } from "@perfume/shared/product-fields";
 import { saveProduct } from "@/lib/actions";
+import type { Choices } from "@perfume/shared/lists";
+import { BrandWindow } from "./brand-window";
 import { ProductFieldInput } from "./product-field";
 import { useUnsaved } from "./use-unsaved";
 
 type Size = { key: number; id: string | null; values: Values; before: Values; reserved: number };
 const tabs = Object.keys(TABS) as Tab[];
 
-export function ProductForm({ id, product, options }: { id?: string; product?: ProductValues; options: Options }) {
+type Props = { id?: string; product?: ProductValues; options: Options; brandChoices: Choices };
+
+export function ProductForm({ id, product, options: given, brandChoices }: Props) {
+  // A brand that was added here is in the list at once.
+  const [added, setAdded] = useState<Option[]>([]);
+  const options = { ...given, brands: [...given.brands, ...added.filter((a) => !given.brands.some((b) => b.id === a.id))] };
+  const [addingBrand, setAddingBrand] = useState(false);
   const [before] = useState<Values>(() => product?.values ?? emptyProduct());
   const [values, setValues] = useState(before);
   const [sizes, setSizes] = useState<Size[]>(() => product?.sizes.map((s, key) => ({ ...s, key, before: s.values })) ?? [{ key: 0, id: null, values: { ...emptySize(), ml: "100" }, before: {}, reserved: 0 }]);
@@ -145,7 +153,16 @@ export function ProductForm({ id, product, options }: { id?: string; product?: P
             SECTIONS[t].map((section) => (
               <section key={section.title} className="card space-y-4 p-5">
                 <h2 className="font-semibold">{section.title}</h2>
-                {section.fields.map(field)}
+                {section.fields.map((f) =>
+                  f.key !== "brand_id" ? field(f) : (
+                    <div key={f.key} className="space-y-2">
+                      {field(f)}
+                      <button type="button" onClick={() => setAddingBrand(true)} className="btn-line">
+                        Add a new brand
+                      </button>
+                    </div>
+                  ),
+                )}
                 {t === "basic" && section.title === "Product" && product && (
                   <p className="text-sm text-ink-soft">
                     Link in the shop: /product/{product.slug}
@@ -199,6 +216,17 @@ export function ProductForm({ id, product, options }: { id?: string; product?: P
           Cancel
         </Link>
       </div>
+      {addingBrand && (
+        <BrandWindow
+          choices={brandChoices}
+          onClose={() => setAddingBrand(false)}
+          onSaved={(brand) => {
+            setAdded((a) => [...a, brand]);
+            set("brand_id", brand.id);
+            setAddingBrand(false);
+          }}
+        />
+      )}
     </form>
   );
 }

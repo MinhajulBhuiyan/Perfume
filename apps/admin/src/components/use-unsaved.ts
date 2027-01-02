@@ -18,7 +18,7 @@ export function useUnsaved(unsaved: boolean) {
     };
     // Log out is a form of its own.
     const submit = (e: SubmitEvent) => {
-      if ((e.target as Element).closest("main") || window.confirm(question)) return;
+      if ((e.target as Element).closest("main, dialog") || window.confirm(question)) return;
       e.preventDefault();
       e.stopPropagation();
     };

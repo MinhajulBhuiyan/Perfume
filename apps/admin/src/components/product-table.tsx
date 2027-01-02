@@ -7,9 +7,9 @@ import { inStock, money, sizeLabel, type Product } from "@perfume/shared";
 import { deleteProduct, setVisible } from "@/lib/actions";
 
 type Filters = { q: string; brand: string; family: string; page: number };
-type Props = { products: Product[]; total: number; pages: number; filters: Filters; brands: string[]; families: string[]; low: Record<string, string[]> };
+type Props = { products: Product[]; total: number; pages: number; filters: Filters; brands: string[]; families: string[]; inactive: string[]; low: Record<string, string[]> };
 
-export function ProductTable({ products: shown, total, pages, filters, brands, families, low: lowSizes }: Props) {
+export function ProductTable({ products: shown, total, pages, filters, brands, families, inactive, low: lowSizes }: Props) {
   const link = (page: number) => `/?${new URLSearchParams({ q: filters.q, brand: filters.brand, family: filters.family, page: String(page) })}`;
   const submit = (e: React.ChangeEvent<HTMLSelectElement>) => e.currentTarget.form?.requestSubmit();
 
@@ -77,7 +77,7 @@ export function ProductTable({ products: shown, total, pages, filters, brands, f
                       </div>
                     )}
                   </td>
-                  <td className="px-3 py-2">{p.visible ? "Visible" : <span className="text-ink-soft">Hidden</span>}</td>
+                  <td className="px-3 py-2">{p.visible && inactive.includes(p.brand) ? <span className="text-ink-soft">Hidden: its brand is inactive</span> : p.visible ? "Visible" : <span className="text-ink-soft">Hidden</span>}</td>
                   <td className="px-3 py-2">
                     <div className="flex flex-col gap-2 xl:flex-row">
                       <Link href={`/products/${p.id}`} className="btn-line w-full xl:w-auto">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { brand } from "@/config/brand";
+import { categoryLabel } from "@/data/products";
 
 export function Footer({ brands, categories }: { brands: number; categories: string[] }) {
   return (
@@ -26,7 +27,7 @@ export function Footer({ brands, categories }: { brands: number; categories: str
             <ul className="type-small space-y-3">
               {categories.map((c) => (
                 <li key={c}>
-                  <Link href={`/shop?category=${encodeURIComponent(c)}`} className="link">{c.replace("For ", "")}</Link>
+                  <Link href={`/shop?category=${encodeURIComponent(c)}`} className="link">{categoryLabel(c)}</Link>
                 </li>
               ))}
             </ul>

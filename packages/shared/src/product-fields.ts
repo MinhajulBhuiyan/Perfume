@@ -1,5 +1,6 @@
 // Every field of the panel's product form, and the rules for it. The form is drawn from this list.
 // The limits must not be wider than those in validate.ts: the store skips a product that breaks them.
+import { parseRich, richValue, type RichDoc } from "./rich.ts";
 
 export const TABS = {
   basic: "Basic details",
@@ -18,6 +19,7 @@ export type Options = Record<Source, Option[]>;
 
 type Kind =
   | "text" | "area" | "lines" | "date" | "check" | "yesno" | "picture" | "pictures" | "notes" | "link"
+  | "rich" // formatted text, see rich.ts
   | "choice" // one item of a list
   | "many" // any number of items of a list
   | "pick" // one of a few fixed words
@@ -121,20 +123,20 @@ export const SECTIONS: Record<Exclude<Tab, "sizes">, Section[]> = {
         { key: "made_in_country_id", label: "Made in: country", kind: "choice", from: "countries" },
         { key: "made_in_city_id", label: "Made in: city", kind: "choice", from: "cities", within: "made_in_country_id", hint: "choose the country first" },
         { key: "style", label: "Style", kind: "pick", words: ["traditional", "modern"] },
-        { key: "origin_story", label: "Origin story", kind: "area", max: LONG },
-        { key: "regional_characteristics", label: "What is typical of the region", kind: "area", max: LONG },
-        { key: "heritage", label: "Heritage", kind: "area", max: LONG },
-        { key: "cultural_background", label: "Cultural background", kind: "area", max: LONG },
+        { key: "origin_story", label: "Origin story", kind: "rich", max: LONG },
+        { key: "regional_characteristics", label: "What is typical of the region", kind: "rich", max: LONG },
+        { key: "heritage", label: "Heritage", kind: "rich", max: LONG },
+        { key: "cultural_background", label: "Cultural background", kind: "rich", max: LONG },
       ],
     },
     {
       title: "Story",
       fields: [
-        { key: "story", label: "Story", kind: "area", max: LONG },
-        { key: "inspiration", label: "Inspiration", kind: "area", max: LONG },
-        { key: "scent_journey", label: "Scent journey", kind: "area", max: LONG },
-        { key: "why_special", label: "Why it is special", kind: "area", max: LONG },
-        { key: "pairings", label: "What it goes well with", kind: "area", max: LONG },
+        { key: "story", label: "Story", kind: "rich", max: LONG },
+        { key: "inspiration", label: "Inspiration", kind: "rich", max: LONG },
+        { key: "scent_journey", label: "Scent journey", kind: "rich", max: LONG },
+        { key: "why_special", label: "Why it is special", kind: "rich", max: LONG },
+        { key: "pairings", label: "What it goes well with", kind: "rich", max: LONG },
       ],
     },
   ],
@@ -224,7 +226,7 @@ const toValue = (f: ProductField, v: unknown): Value => {
   if (f.kind === "yesno") return v === true ? "yes" : v === false ? "no" : "";
   return v === null || v === undefined ? "" : String(v);
 };
-const valuesOf = (fields: ProductField[], row: Record<string, unknown>): Values => Object.fromEntries(fields.map((f) => [f.key, toValue(f, row[f.key])]));
+const valuesOf = (fields: ProductField[], row: Record<string, unknown>): Values =>   Object.fromEntries(fields.map((f) => [f.key, f.kind === "rich" ? richValue(row[f.key], (row.rich as Record<string, RichDoc> | undefined)?.[f.key]) : toValue(f, row[f.key])]));
 
 export const readProduct = (row: Record<string, unknown>): ProductValues => ({
   slug: String(row.slug),
@@ -294,8 +296,16 @@ function parseField(f: ProductField, v: unknown): unknown {
 
 function parseAll(fields: ProductField[], values: Values, errors: Errors, prefix = "") {
   const row: Record<string, unknown> = {};
+  const rich: Record<string, RichDoc> = {};
   for (const f of fields) {
     try {
+      if (f.kind === "rich") {
+        const { plain, doc } = parseRich(typeof values[f.key] === "string" ? (values[f.key] as string) : "", f.max!);
+        row[f.key] = plain;
+        if (doc) rich[f.key] = doc;
+        row.rich = rich;
+        continue;
+      }
       row[f.key] = parseField(f, values[f.key]);
     } catch (message) {
       if (typeof message !== "string") throw message;

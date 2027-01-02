@@ -5,11 +5,22 @@ import Link from "next/link";
 import { listInfo, type Choices, type Errors, type Field, type ListName, type Values } from "@perfume/shared/lists";
 import { saveListItem } from "@/lib/list-actions";
 import { PhotoField } from "./photo-field";
+import { RichField } from "./rich-field";
+
+type Props = {
+  list: ListName;
+  id?: string;
+  item?: Values;
+  choices: Choices;
+  // In a window over another form: what to do instead of going to the list.
+  onSaved?: (id: string, name: string) => void;
+  onCancel?: () => void;
+};
 
 /** Adds or changes one item of any list. */
-export function ItemForm({ list, id, item, choices }: { list: ListName; id?: string; item?: Values; choices: Choices }) {
+export function ItemForm({ list, id, item, choices, onSaved, onCancel }: Props) {
   const { one, fields } = listInfo(list);
-  const [values, setValues] = useState<Values>(() => item ?? Object.fromEntries(fields.map((f) => [f.key, ""])));
+  const [values, setValues] = useState<Values>(() => item ?? Object.fromEntries(fields.map((f) => [f.key, f.start ?? ""])));
   const [errors, setErrors] = useState<Errors>({});
   const [busy, startSaving] = useTransition();
   const [uploading, setUploading] = useState(false);
@@ -28,6 +39,7 @@ export function ItemForm({ list, id, item, choices }: { list: ListName; id?: str
           key={f.key}
           whole
           label={f.label}
+          note={f.hint && <span className="font-normal text-ink-soft"> ({f.hint})</span>}
           value={value}
           error={errors[f.key]}
           disabled={uploading}
@@ -37,8 +49,23 @@ export function ItemForm({ list, id, item, choices }: { list: ListName; id?: str
         />
       );
 
+    if (f.kind === "rich")
+      return (
+        <RichField key={f.key} id={`${list}-${f.key}`} label={f.label} value={value} error={errors[f.key]} disabled={uploading} onChange={(text) => set(f.key, text)} onBusy={setUploading} />
+      );
+    if (f.kind === "check")
+      return (
+        <label key={f.key} className="flex items-center gap-2 text-sm font-medium">
+          <input type="checkbox" checked={value === "yes"} onChange={(e) => set(f.key, e.target.checked ? "yes" : "")} className="size-5 shrink-0 accent-brown" />
+          <span>
+            {f.label}
+            {f.hint && <span className="font-normal text-ink-soft"> ({f.hint})</span>}
+          </span>
+        </label>
+      );
+
     // Only a region that is not there yet needs a continent.
-    if (f.key === "continent") {
+    if (f.key === "continent" && list === "countries") {
       const region = values.region.trim().toLowerCase();
       if (!region || choices.region.some((r) => r.name.toLowerCase() === region)) return null;
     }
@@ -77,6 +104,9 @@ export function ItemForm({ list, id, item, choices }: { list: ListName; id?: str
             ))}
           </datalist>
         )}
+        {list === "brands" && f.key === "country_id" && value && (
+          <p className="mt-1 text-sm text-ink-soft">Region: {all.find((c) => c.id === value)?.region}. It follows from the country.</p>
+        )}
         {errors[f.key] && (
           <span id={`${f.key}-error`} className="mt-1 block text-sm font-medium text-danger">
             {errors[f.key]}
@@ -91,9 +121,17 @@ export function ItemForm({ list, id, item, choices }: { list: ListName; id?: str
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
+        e.stopPropagation(); // this form can be in a window over another one
         startSaving(async () => {
-          const problems = await saveListItem(list, id ?? null, values);
-          if (problems) setErrors(problems);
+          let saved = await saveListItem(list, id ?? null, values, { stay: !!onSaved });
+          if (saved && "hides" in saved) {
+            const { hides } = saved;
+            const what = hides ? `${hides} ${hides === 1 ? "product" : "products"} will be hidden from the shop, and so will the brand's page` : "No products are hidden by this, only the brand";
+            if (!window.confirm(`Make “${values.name}” inactive? ${what}. You can make it active again later.`)) return;
+            saved = await saveListItem(list, id ?? null, values, { stay: !!onSaved, sure: true });
+          }
+          if (saved && "errors" in saved) setErrors(saved.errors);
+          else if (saved && "id" in saved) onSaved?.(saved.id, values.name.trim());
         });
       }}
       className="mt-6 max-w-3xl space-y-6"
@@ -108,9 +146,15 @@ export function ItemForm({ list, id, item, choices }: { list: ListName; id?: str
         <button type="submit" disabled={busy || uploading} className="btn">
           {busy ? "Saving…" : `Save ${one}`}
         </button>
-        <Link href={`/lists/${list}`} className="btn-line">
-          Cancel
-        </Link>
+        {onCancel ? (
+          <button type="button" onClick={onCancel} className="btn-line">
+            Cancel
+          </button>
+        ) : (
+          <Link href={`/lists/${list}`} className="btn-line">
+            Cancel
+          </Link>
+        )}
       </div>
     </form>
   );

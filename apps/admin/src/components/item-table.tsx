@@ -57,6 +57,11 @@ export function ItemTable({ list, items, total, page, pages, q, notice }: Props)
               <tr key={item.id} className="border-b border-line last:border-0">
                 <th scope="row" className="px-3 py-2 font-medium">
                   {item.name}
+                  {item.marks.map((m) => (
+                    <span key={m} className="ml-2 rounded-full bg-blush px-2 py-0.5 text-xs font-normal">
+                      {m}
+                    </span>
+                  ))}
                 </th>
                 {about && <td className="px-3 py-2">{item.about}</td>}
                 <td className="px-3 py-2">{usageText(item.usage) || <span className="text-ink-soft">Not used</span>}</td>

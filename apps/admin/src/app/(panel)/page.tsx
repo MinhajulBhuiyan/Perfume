@@ -47,7 +47,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/">) {
         </div>
       ) : null}
       {list && lists ? (
-        <ProductTable products={list.products} total={list.total} pages={Math.max(1, Math.ceil(list.total / PER_PAGE))} filters={filters} brands={lists.brands} families={lists.families} low={low} />
+        <ProductTable products={list.products} total={list.total} pages={Math.max(1, Math.ceil(list.total / PER_PAGE))} filters={filters} brands={lists.brands} families={lists.families} inactive={lists.inactive} low={low} />
       ) : (
         <p role="alert" className="card mt-6 p-6 text-danger">The database could not be reached. Reload to try again.</p>
       )}

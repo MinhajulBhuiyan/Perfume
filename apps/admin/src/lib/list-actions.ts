@@ -14,17 +14,21 @@ const message = (error: unknown) => {
   return "The database could not be reached. Nothing was saved. Try again.";
 };
 
-/** Add an item (id === null) or change one. */
-export async function saveListItem(list: string, id: string | null, values: Record<string, unknown>): Promise<Errors> {
+type Answer = { id: string } | { errors: Errors } | { hides: number };
+
+/** Add an item (id === null) or change one. sure: the person agreed that products are hidden. stay: give the new id instead of going to the list. */
+export async function saveListItem(list: string, id: string | null, values: Record<string, unknown>, { sure = false, stay = false } = {}): Promise<Answer> {
   await requireSession();
-  if (!isList(list) || (id !== null && !isId(id)) || !values || typeof values !== "object") return { form: "This list does not exist." };
+  if (!isList(list) || (id !== null && !isId(id)) || !values || typeof values !== "object") return { errors: { form: "This list does not exist." } };
+  let saved: Answer;
   try {
-    const errors = await saveItem(list, id, values);
-    if (errors) return errors;
+    saved = await saveItem(list, id, values, sure === true);
   } catch (error) {
-    return { form: message(error) };
+    return { errors: { form: message(error) } };
   }
+  if (!("id" in saved)) return saved;
   revalidatePath("/", "layout");
+  if (stay === true) return saved;
   redirect(`/lists/${list}?saved=1`);
 }
 

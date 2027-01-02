@@ -15,7 +15,7 @@ export type Found = {
   problems: string[]; // rows that were skipped because they are not valid
 };
 
-export type Lists = { brands: string[]; families: string[] };
+export type Lists = { brands: string[]; families: string[]; inactive: string[] }; // inactive: brands whose products the shop hides
 
 export interface Catalog {
   find(query: Query): Promise<Found>;

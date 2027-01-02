@@ -3,13 +3,16 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Details } from "@perfume/shared/server";
 import { brand } from "@/config/brand";
-import { canBuy, inStock, isRemote, shortName, sizeLabel, type Product, type Size } from "@/data/products";
-import { findProducts, getBrands, getProduct } from "@/lib/catalog";
+import { canBuy, categoryLabel, inStock, isRemote, shortName, sizeLabel, type Product, type Size } from "@/data/products";
+import { findProducts, getBrands, getProduct, getRelated } from "@/lib/catalog";
+import { extra, main } from "@/lib/parts";
 import { BuyBox } from "@/components/product/buy-box";
 import { Gallery } from "@/components/product/gallery";
 import { Photo } from "@/components/product/photo";
 import { PickedPicture } from "@/components/product/picked-picture";
-import { ProductCard } from "@/components/product/product-card";
+import { ProductRow } from "@/components/product/product-row";
+import { RecentlyViewed } from "@/components/product/recent";
+import { RichText } from "@/components/rich-text";
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
   // If the database cannot be reached, the page itself says so.
@@ -95,22 +98,19 @@ function Fold({ title, open, children }: { title: string; open?: boolean; childr
 }
 
 export default async function ProductPage({ params }: PageProps<"/product/[slug]">) {
-  const found = await getProduct((await params).slug);
+  const found = await main("product page, the product", getProduct((await params).slug));
   if (!found) notFound();
   const { product, details } = found;
 
-  // Four more: recommended ones first, then the same brand, then others.
-  const more = (query: Parameters<typeof findProducts>[0]) => findProducts({ exclude: product.slug, sort: "best", perPage: 4, ...query }).then((r) => r.products);
-  const own = product.brand || undefined;
-  const [brands, ...lists] = await Promise.all([
-    getBrands(),
-    own ? more({ recommended: true, brand: own }) : [],
-    more({ recommended: true }),
-    own ? more({ brand: own }) : [],
-    more({ perPage: 8 }),
+  // Similar ones share its family or notes. Then four more: recommended ones first, then the same brand, then others.
+  const [brands, similar, others] = await Promise.all([
+    extra("product page, link to the brand", getBrands()),
+    extra("product page, similar fragrances", findProducts({ exclude: product.slug, like: product.slug, sort: "newest", perPage: 8 })),
+    extra("product page, you may also like", getRelated(product.slug, product.brand)),
   ]);
-  const related = [...new Map(lists.flat().map((p) => [p.slug, p])).values()].slice(0, 4);
-  const brandPage = brands.some((b) => b.slug === details.brand_slug);
+  const alike = similar?.products.slice(0, 4) ?? [];
+  const related = (others ?? []).filter((p) => !alike.some((s) => s.slug === p.slug)).slice(0, 4);
+  const brandPage = brands?.some((b) => b.slug === details.brand_slug);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -128,26 +128,27 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
     ["Top", product.notes.top.join(", ")],
     ["Heart", product.notes.heart.join(", ")],
     ["Base", product.notes.base.join(", ")],
-    ["For", product.categories.join(", ").replaceAll("For ", "")],
+    ["For", product.categories.map(categoryLabel).join(", ")],
     ["Collection", details.collections.join(", ")],
   ]);
-  const stories = filled([
-    ["How to wear it", product.howToWear],
-    ["Story", details.story],
-    ["Inspiration", details.inspiration],
-    ["Scent journey", details.scent_journey],
-    ["Why it is special", details.why_special],
-    ["Goes well with", details.pairings],
-    ["Origin story", details.origin_story],
-    ["Typical of the region", details.regional_characteristics],
-    ["Heritage", details.heritage],
-    ["Cultural background", details.cultural_background],
-  ]);
+  const stories = (
+    [
+      ["Story", "story"],
+      ["Inspiration", "inspiration"],
+      ["Scent journey", "scent_journey"],
+      ["Why it is special", "why_special"],
+      ["Goes well with", "pairings"],
+      ["Origin story", "origin_story"],
+      ["Typical of the region", "regional_characteristics"],
+      ["Heritage", "heritage"],
+      ["Cultural background", "cultural_background"],
+    ] as const
+  ).filter(([, key]) => details[key] || details.rich[key]); // one with only a picture has no words
 
   return (
     <div className="pt-18">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <PickedPicture key={product.slug}>
+      <PickedPicture key={`pictures-${product.slug}`}>
         <div className="shell grid gap-10 py-6 md:grid-cols-[1.15fr_1fr] lg:gap-20">
           <Gallery product={product} />
           <div className="min-w-0 md:py-8">
@@ -163,7 +164,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
             {product.description && <p className="mt-8 max-w-md whitespace-pre-line text-muted-foreground">{product.description}</p>}
             {details.highlights.length > 0 && (
               <ul className="mt-6 list-disc space-y-1 pl-5">
-                {details.highlights.map((h) => <li key={h}>{h}</li>)}
+                {details.highlights.map((h, i) => <li key={i}>{h}</li>)}
               </ul>
             )}
             {details.video_url && <a href={details.video_url} target="_blank" rel="noopener noreferrer" className="link type-label mt-6 inline-block">Watch the video</a>}
@@ -174,9 +175,14 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
                 <dl className="border-t"><Facts facts={list} /></dl>
               </Fold>
             ))}
-            {stories.map(([title, text]) => (
-              <Fold key={title} title={title}>
-                <p className="type-small pb-5 break-words whitespace-pre-line text-muted-foreground">{text}</p>
+            {product.howToWear && (
+              <Fold title="How to wear it">
+                <RichText text={product.howToWear} className="type-small pb-5 text-muted-foreground" />
+              </Fold>
+            )}
+            {stories.map(([title, key]) => (
+              <Fold key={key} title={title}>
+                <RichText text={details[key]} doc={details.rich[key]} className="type-small pb-5 text-muted-foreground" />
               </Fold>
             ))}
           </div>
@@ -185,18 +191,13 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
 
       {details.story_images.length > 0 && (
         <ul className="shell grid grid-cols-2 gap-4 pt-10 md:grid-cols-3" aria-label={`More pictures of ${product.name}`}>
-          {details.story_images.map((src) => <li key={src}><Photo src={src} alt="" sizes="(min-width: 768px) 33vw, 50vw" className="aspect-square rounded-2xl" /></li>)}
+          {details.story_images.map((src, i) => <li key={i}><Photo src={src} alt="" sizes="(min-width: 768px) 33vw, 50vw" className="aspect-square rounded-2xl" /></li>)}
         </ul>
       )}
 
-      {related.length > 0 && (
-      <section className="shell section-pad" aria-labelledby="related">
-        <h2 id="related" className="type-h2 mb-10">You may also like</h2>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4">
-          {related.map((p) => <ProductCard key={p.slug} product={p} section="related" />)}
-        </div>
-      </section>
-      )}
+      <ProductRow id="similar" title="Similar fragrances" products={alike} />
+      <ProductRow id="related" title="You may also like" products={related} />
+      <RecentlyViewed key={`recent-${product.slug}`} slug={product.slug} />
     </div>
   );
 }
