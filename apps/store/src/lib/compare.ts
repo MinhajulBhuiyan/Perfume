@@ -63,8 +63,8 @@ export const useCompare = create<Compare>()(
 
 /** Reads the saved ones, and again when another tab of the shop changes them. Gives back how to stop. */
 export function keepCompare() {
-  useCompare.persist.rehydrate();
-  const other = (e: StorageEvent) => e.key === KEY && useCompare.persist.rehydrate();
+  useCompare.persist?.rehydrate();
+  const other = (e: StorageEvent) => e.key === KEY && useCompare.persist?.rehydrate();
   window.addEventListener("storage", other);
   return () => window.removeEventListener("storage", other);
 }

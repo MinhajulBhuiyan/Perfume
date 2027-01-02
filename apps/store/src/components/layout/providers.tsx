@@ -17,7 +17,7 @@ export function Providers({ children, ...catalog }: Props) {
   const slugs = useCart((s) => [...new Set(s.lines.map((l) => l.slug))].sort().join(" "));
 
   useEffect(() => {
-    useCart.persist.rehydrate();
+    useCart.persist?.rehydrate(); // missing in a browser that lets no website keep anything
   }, []);
   useEffect(() => {
     const stop = keepCompare();
