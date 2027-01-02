@@ -48,6 +48,9 @@ export const categoryLabel = (name: string) => LABELS[name] ?? name;
 /** The name in the database, also for a link that says "Men". */
 export const categoryName = (label: string) => Object.keys(LABELS).find((name) => LABELS[name] === label) ?? label;
 
+/** The categories that say who a perfume is for. */
+export const GENDER = ["For Him", "For Her", "Unisex"];
+
 export const canBuy = (s: Size) => !s.discontinued && (inStock(s) || s.backorder);
 /** Why a size cannot be bought, in a few words. Empty when it can. */
 export const whyNot = (s: Size) => (s.discontinued ? "Discontinued" : canBuy(s) ? "" : "Out of stock");

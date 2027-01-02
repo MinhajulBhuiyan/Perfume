@@ -1,7 +1,7 @@
 // What only the store needs on top of the shared product data. Products come from Supabase, a page at a time.
 import type { Product } from "@perfume/shared";
 
-export { allNotes, canBuy, categoryLabel, categoryName, inStock, mainSize, maxQty, sizeLabel, money, whyNot, type Product, type Size } from "@perfume/shared";
+export { allNotes, canBuy, categoryLabel, categoryName, GENDER, inStock, mainSize, maxQty, sizeLabel, money, whyNot, type Product, type Size } from "@perfume/shared";
 
 /** Product photos are shown as they are, without resizing. */
 export const isRemote = (src: string) => src.startsWith("https://");
@@ -16,6 +16,15 @@ export function shortName(p: Product) {
     name = name.replace(new RegExp(`[\\s–-]*\\b${size}\\s?ml$`, "i"), "");
   }
   return name.length > 1 ? name : p.name;
+}
+
+/** How many perfumes can be compared. */
+export const MOST = 4;
+
+/** What a picture of a product shows, in words. place: which one of several it is, such as "2 of 4". */
+export function photoText(p: Product, place = "") {
+  const by = p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase()) ? ` by ${p.brand}` : "";
+  return `${p.name}${by}${place && `, picture ${place}`}`;
 }
 
 /** Said beside a size that is out of stock but can still be ordered. */

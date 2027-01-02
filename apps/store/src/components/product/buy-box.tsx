@@ -7,6 +7,18 @@ import { useCatalog } from "@/components/catalog";
 import { usePickedPicture } from "./picked-picture";
 import { Price } from "./price";
 
+/** Says how high the bar at the bottom is, for what stands on top of it (the comparison). */
+const measure = (bar: HTMLDivElement | null) => {
+  if (!bar) return;
+  const page = document.documentElement.style;
+  const watch = new ResizeObserver(() => page.setProperty("--buy-bar", `${bar.offsetHeight}px`));
+  watch.observe(bar);
+  return () => {
+    watch.disconnect();
+    page.removeProperty("--buy-bar");
+  };
+};
+
 type Props = { product: Product; onAdd?: () => void; sticky?: boolean };
 
 export function BuyBox(props: Props) {
@@ -52,7 +64,7 @@ function Sizes({ product, onAdd, sticky = false }: Props) {
         {blocked ?? "Add to cart"}
       </button>
       {sticky && (
-        <div data-sticky-buy className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t bg-background p-3 md:hidden">
+        <div ref={measure} data-sticky-buy className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t bg-background p-3 md:hidden">
           <div className="min-w-0 flex-1">
             <p className="type-h3 truncate">{shortName(product)}</p>
             <p className="type-small text-muted-foreground">{sizeLabel(size)}{units > 1 && ` · ${packName(product, size)}`}</p>

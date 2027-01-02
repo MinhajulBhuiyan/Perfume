@@ -1,6 +1,7 @@
 "use server";
 // What the browser may ask for. Only published products can ever come back.
-import { shopFind } from "@perfume/shared/server";
+import { shopCompare, shopFind } from "@perfume/shared/server";
+import { MOST } from "@/data/products";
 import { askTwice } from "./ask";
 import { quickSearch } from "./catalog";
 import { main } from "./parts";
@@ -24,4 +25,11 @@ export async function productsNow(slugs: string[]) {
     console.error(`[shop] NOT READ: today's prices and stock, for the bag or recently viewed. Reason: ${error instanceof Error ? error.message : "unknown error"}`);
     throw error;
   }
+}
+
+/** These products side by side, with today's prices. Never from the memory. */
+export async function compareNow(slugs: string[]) {
+  const wanted = Array.isArray(slugs) ? slugs.map(text).filter(Boolean).slice(0, MOST) : [];
+  if (!wanted.length) return [];
+  return main("comparison", askTwice(() => shopCompare(wanted)));
 }

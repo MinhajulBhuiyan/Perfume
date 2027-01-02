@@ -13,6 +13,7 @@ export type Field = {
   from?: "brand_types" | "cities" | "countries" | "families"; // for a choice: the table with the choices
   suggest?: "regions" | "continents"; // for text: names that are already there
   start?: string; // what a new item begins with; a tick is "yes"
+  late?: boolean; // the database may not have it yet (0013): then the form leaves it out
 };
 export type ListInfo = { title: string; one: string; fields: Field[]; about?: { label: string; select: string } };
 
@@ -41,6 +42,8 @@ export const LISTS = {
       { key: "heritage", label: "Heritage", kind: "rich", max: 10000 },
       { key: "founded_year", label: "Year founded", kind: "number", min: 1000, max: 2100 },
       { key: "website", label: "Website", kind: "text", hint: "starts with https://", max: 300 },
+      { key: "seo_title", label: "Title in Google", kind: "text", hint: "empty: made from the name", max: 120, late: true },
+      { key: "meta_description", label: "Description in Google", kind: "area", hint: "empty: made from the description, or from the perfumes", max: 320, late: true },
     ],
   },
   regions: {

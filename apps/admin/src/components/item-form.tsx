@@ -32,6 +32,7 @@ export function ItemForm({ list, id, item, choices, onSaved, onCancel }: Props) 
   };
 
   const show = (f: Field) => {
+    if (f.late && !choices[f.key]) return null;
     const value = values[f.key];
     if (f.kind === "picture")
       return (

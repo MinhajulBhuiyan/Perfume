@@ -5,6 +5,7 @@ import { requireSession } from "@/lib/session";
 import { AccountsSwitch } from "@/components/accounts-switch";
 import { CheckoutSwitch } from "@/components/checkout-switch";
 import { DeliveryMethods } from "@/components/delivery-methods";
+import { GoogleSwitch } from "@/components/google-switch";
 import { SmallForm } from "@/components/small-form";
 
 export const metadata: Metadata = { title: "Checkout and delivery" };
@@ -33,6 +34,7 @@ export default async function CheckoutPage() {
         <SmallForm key={JSON.stringify(rules)} what="rules" values={rules} button="Save rules" />
       </section>
       {state.accounts_open !== undefined && <AccountsSwitch open={state.accounts_open} />}
+      {state.google_open !== undefined && <GoogleSwitch open={state.google_open} />}
     </div>
   );
 }

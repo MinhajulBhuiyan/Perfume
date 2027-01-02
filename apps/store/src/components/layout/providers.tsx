@@ -6,6 +6,7 @@ import { MotionConfig } from "motion/react";
 import { CatalogProvider } from "@/components/catalog";
 import { productsNow } from "@/lib/actions";
 import { useCart } from "@/lib/cart";
+import { keepCompare, useCompare } from "@/lib/compare";
 
 type Props = { children: React.ReactNode; brands: number; categories: string[]; total: number; selling: boolean; accounts: boolean };
 
@@ -17,6 +18,13 @@ export function Providers({ children, ...catalog }: Props) {
 
   useEffect(() => {
     useCart.persist.rehydrate();
+  }, []);
+  useEffect(() => {
+    const stop = keepCompare();
+    // Is what was chosen before still in the shop? The comparison itself asks again.
+    const asked = useCompare.getState().items.map((i) => i.slug);
+    if (asked.length && location.pathname !== "/compare") productsNow(asked).then((found) => useCompare.getState().sync(found, asked)).catch(() => {});
+    return stop;
   }, []);
   useEffect(() => {
     useCart.setState({ selling });

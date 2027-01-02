@@ -2,9 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductPhoto } from "@/components/product/photo";
 import { getBrandPictures, getBrands } from "@/lib/catalog";
+import { brand } from "@/config/brand";
 import { extra, main } from "@/lib/parts";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Brands", description: "Browse perfumes by brand." };
+export async function generateMetadata(): Promise<Metadata> {
+  const brands = await getBrands().catch(() => []);
+  const names = brands.slice(0, 5).map((b) => b.name).join(", ");
+  return pageMeta({ title: "Perfume brands", path: "/brands", description: names ? `The ${brands.length} perfume brands at ${brand.name} in the UK, such as ${names}.` : "Browse perfumes by brand." });
+}
 
 export default async function BrandsPage() {
   const brands = await main("Brands page, the list of brands", getBrands());

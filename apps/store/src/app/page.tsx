@@ -7,6 +7,10 @@ import { ProductPhoto } from "@/components/product/photo";
 import { categoryLabel, type Product } from "@/data/products";
 import { getBrands, getLists, getOrvelGroups, getShelves } from "@/lib/catalog";
 import { extra } from "@/lib/parts";
+import { pageMeta } from "@/lib/seo";
+import { brand } from "@/config/brand";
+
+export const metadata = pageMeta({ description: brand.description, path: "/" });
 
 function Row({ id, title, href, products }: { id: string; title: string; href: string; products: Product[] }) {
   if (!products.length) return null;

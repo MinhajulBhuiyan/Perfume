@@ -6,8 +6,9 @@ import { CheckoutForm } from "@/components/checkout/checkout-form";
 import { getAccount } from "@/lib/account";
 import { askInTurn } from "@/lib/ask";
 import { extra, main } from "@/lib/parts";
+import { HIDDEN } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Checkout" };
+export const metadata: Metadata = { title: "Checkout", robots: HIDDEN };
 
 export default async function CheckoutPage() {
   await connection();

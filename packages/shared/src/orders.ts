@@ -8,7 +8,7 @@ export const isStatus = (v: unknown): v is OrderStatus => ORDER_STATUSES.include
 /** A way of delivery that a customer can choose. */
 export type Delivery = { id: number; name: string; note: string; price: number; free_over: number | null };
 /** accounts: customers can have an account. Not there while the database does not know accounts. */
-export type Checkout = { accounts?: boolean } & ({ open: false } | { open: true; methods: Delivery[]; hold_minutes: number; vat_rate: number | null });
+export type Checkout = { accounts?: boolean; google?: boolean } & ({ open: false } | { open: true; methods: Delivery[]; hold_minutes: number; vat_rate: number | null });
 
 /** What the delivery costs for items of this price. Only to show it: the database works it out again. */
 export const deliveryCost = (d: Delivery, items: number) => (d.free_over !== null && items >= d.free_over ? 0 : d.price);
@@ -90,6 +90,7 @@ export type CheckoutState = {
   vat_rate: number | null;
   last_cancel_run: string | null;
   accounts_open?: boolean; // not there before 0012
+  google_open?: boolean; // not there before 0013
   running: boolean; // the automatic cancellation
   for_sale: number;
   uncounted: number;

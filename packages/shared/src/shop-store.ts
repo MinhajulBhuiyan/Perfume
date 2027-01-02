@@ -84,6 +84,21 @@ export async function shopFind(query: ShopQuery): Promise<{ products: Product[];
   return { products, total: count ?? 0 };
 }
 
+/** What the comparison shows besides what a card has. Empty when it is not filled in. */
+export type Compared = { product: Product; origin: string; concentration: string; longevity: string; sillage: string; projection: string; seasons: string[]; occasions: string[] };
+
+/** These products side by side. One that is hidden or deleted is left out. */
+export async function shopCompare(slugs: string[]): Promise<Compared[]> {
+  const { data, error } = await db().from("shop_products").select(`${CARD.replace(", rank", "")}, origin, concentration, longevity, sillage, projection, seasons, occasions`).in("slug", slugs);
+  if (error) throw failed(error);
+  return (data as unknown as (Row & Omit<Compared, "product">)[]).flatMap((row) => {
+    const { products: [product], problems } = readRows([row], 0);
+    if (!product) console.warn(`Skipped. ${problems[0]}`);
+    const { origin, concentration, longevity, sillage, projection, seasons, occasions } = row;
+    return product ? [{ product, origin, concentration, longevity, sillage, projection, seasons, occasions }] : [];
+  });
+}
+
 /** One product in the short list of everything that is for sale. */
 export type Entry = {
   slug: string;
@@ -95,6 +110,7 @@ export type Entry = {
   featured: boolean;
   best_seller: boolean;
   recommended: boolean;
+  canonical_url: string;
 };
 
 /** Everything that is for sale, newest first: one question instead of one for each brand, category and family. */
@@ -102,7 +118,7 @@ export async function shopIndex(): Promise<Entry[]> {
   const STEP = 1000; // Supabase gives no more rows at once
   const all: Entry[] = [];
   for (let from = 0; ; from += STEP) {
-    const { data, error } = await db().from("shop_products").select("slug, brand, categories, family, families, from_price, featured, best_seller, recommended").eq("listed", true)
+    const { data, error } = await db().from("shop_products").select("slug, brand, categories, family, families, from_price, featured, best_seller, recommended, canonical_url").eq("listed", true)
       .order("added_order", { ascending: false }).order("id").range(from, from + STEP - 1);
     if (error) throw failed(error);
     all.push(...(data as Entry[]));
@@ -165,7 +181,7 @@ export async function shopProduct(slug: string): Promise<{ product: Product; det
   return { product: parsed.product, details: data as Details };
 }
 
-export type ShopBrand = { name: string; slug: string; logo: string; description: string; history: string; founded_year: number | null; website: string; type: string; country: string; city: string; total: number; cover_image: string; heritage: string; rich: Record<string, RichDoc>; featured: boolean; region: string };
+export type ShopBrand = { name: string; slug: string; logo: string; description: string; history: string; founded_year: number | null; website: string; type: string; country: string; city: string; total: number; cover_image: string; heritage: string; rich: Record<string, RichDoc>; featured: boolean; region: string; seo_title?: string; meta_description?: string }; // the last two are not there before 0013
 
 /** The brands with something for sale, featured ones first. */
 export async function shopBrands(): Promise<ShopBrand[]> {

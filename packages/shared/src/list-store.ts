@@ -71,11 +71,17 @@ export async function getItem(list: ListName, id: string): Promise<Values | unde
   );
 }
 
-/** What the form offers for each choice, and the names it suggests. */
+/** What the form offers for each choice, and the names it suggests. A late field has an empty list here when the database has it. */
 export async function getChoices(list: ListName, id?: string): Promise<Choices> {
-  const fields = listInfo(list).fields.filter((f) => f.from ?? f.suggest);
+  const fields = listInfo(list).fields.filter((f) => f.from ?? f.suggest ?? f.late);
   const found = await Promise.all(
-    fields.map(async (f): Promise<[string, Choice[]]> => {
+    fields.map(async (f): Promise<[string, Choice[] | undefined]> => {
+      if (f.late) {
+        const { error } = await db().from(list).select(f.key).limit(1);
+        if (error?.code === "42703") return [f.key, undefined];
+        check(error);
+        return [f.key, []];
+      }
       const table = (f.from ?? f.suggest)!;
       const columns = { cities: "id, name, active, country_id", countries: "id, name, active, about:regions!region_id(name)", families: "id, name, parent_id" }[table as string] ?? "id, name";
       const { data, error } = await db().from(table).select(columns).order(table === "brand_types" ? "position" : "name");
@@ -89,7 +95,7 @@ export async function getChoices(list: ListName, id?: string): Promise<Choices> 
       return [f.key, rows.map((r) => ({ id: String(r.id), name: withState(r.name, r.active), country: r.country_id ? String(r.country_id) : undefined, region: r.about?.name }))];
     }),
   );
-  return Object.fromEntries(found);
+  return Object.fromEntries(found.filter((entry): entry is [string, Choice[]] => !!entry[1]));
 }
 
 /** How many products the shop hides when this brand is made inactive. Undefined when it is inactive already. */
@@ -139,7 +145,13 @@ export async function saveItem(list: ListName, id: string | null, input: Record<
     own[parent.column] = found;
   }
 
-  const { data, error } = await (id ? db().from(list).update(own).eq("id", id) : db().from(list).insert(own)).select("id");
+  const store = () => (id ? db().from(list).update(own).eq("id", id) : db().from(list).insert(own)).select("id");
+  let { data, error } = await store();
+  if (error?.code === "PGRST204") {
+    // The form did not show these either.
+    for (const f of listInfo(list).fields) if (f.late) delete own[f.key];
+    ({ data, error } = await store());
+  }
   if (error?.code === "23505") {
     if (error.message.includes("_code_")) return { errors: { code: "Another country already has this code." } };
     return { errors: { name: `There is already a ${one} with this name.` } };

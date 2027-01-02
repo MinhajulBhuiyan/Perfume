@@ -78,6 +78,17 @@ Then register once with a real address, and choose a new password once. The emai
 
 If no emails arrive: a new password for the Google account ends the app password, so make a new one and put it in Supabase. The server log of the shop says "an email was not sent" when the limit is reached.
 
+## Comparison
+Customers choose up to 4 perfumes with "Compare" and see them side by side on `/compare`. The choice stays in their own browser (`apps/store/src/lib/compare.ts`), also with an account. Prices and details are read again each time. A row that is empty for every chosen perfume is not shown, so fill in the details in the operator panel. The country of origin is the perfume's own, never that of its brand. The ORVEL section has no such button.
+
+## Google
+- **Switch**: in the operator panel, under Checkout and delivery. Off by default: every page then asks search engines not to show it. Accounts, checkout, orders, the comparison and the operator panel are never shown, whatever the switch says
+- **Title and description**: in the form of a product and of a brand. When they are empty, they are made from the real data: `apps/store/src/lib/seo.ts`
+- The address for search engines and shared links is in `apps/store/src/config/brand.ts`
+- `/sitemap.xml` has every active product, brand and category. A search or a filter is not for search engines: it shows the same perfumes once more
+- What search engines read about a product says if it is in stock only when it has a stock number
+- The brand fields and the switch need `supabase/migrations/0013_google.sql`. Without it they are not shown, and the shop stays off Google
+
 ## What to change
 - Delivery methods and prices: in the operator panel, under Checkout and delivery
 - Products: in the operator panel

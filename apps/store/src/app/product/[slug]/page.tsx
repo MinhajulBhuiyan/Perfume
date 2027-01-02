@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Details } from "@perfume/shared/server";
-import { brand } from "@/config/brand";
-import { canBuy, categoryLabel, inStock, isRemote, shortName, sizeLabel, type Product, type Size } from "@/data/products";
+import { categoryLabel, isRemote, photoText, shortName, sizeLabel, type Product } from "@/data/products";
 import { findProducts, getBrands, getProduct, getRelated } from "@/lib/catalog";
 import { extra, main } from "@/lib/parts";
+import { pageMeta, productData, productDescription } from "@/lib/seo";
+import { CompareButton } from "@/components/compare/compare-button";
 import { BuyBox } from "@/components/product/buy-box";
 import { Gallery } from "@/components/product/gallery";
 import { Photo } from "@/components/product/photo";
@@ -16,17 +17,21 @@ import { RichText } from "@/components/rich-text";
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
   // If the database cannot be reached, the page itself says so.
-  const found = await getProduct((await params).slug).catch(() => undefined);
+  const found = await getProduct((await params).slug).catch(() => null);
+  if (found === undefined) notFound();
   if (!found) return {};
   const { product, details } = found;
-  const description = details.meta_description || product.description || undefined;
   const picture = [details.social_image, product.image].find(isRemote);
   return {
-    title: details.seo_title ? { absolute: details.seo_title } : product.name,
-    description,
+    ...pageMeta({
+      title: details.seo_title || product.name,
+      whole: !!details.seo_title,
+      description: productDescription(product, details),
+      path: `/product/${product.slug}`,
+      canonical: details.canonical_url,
+      picture: picture ? { url: picture, alt: photoText(product) } : undefined,
+    }),
     keywords: details.keywords || undefined,
-    alternates: details.canonical_url ? { canonical: details.canonical_url } : undefined,
-    openGraph: { title: details.seo_title || `${product.name} | ${brand.name}`, description, images: picture },
   };
 }
 
@@ -73,8 +78,6 @@ function groups(product: Product, d: Details): [title: string, facts: Fact[]][] 
   ).map(([title, facts]) => [title, filled(facts)] as [string, Fact[]]).filter(([, facts]) => facts.length);
 }
 
-const availability = (s: Size) => (s.discontinued ? "Discontinued" : !canBuy(s) ? "OutOfStock" : inStock(s) ? "InStock" : "BackOrder");
-
 function Facts({ facts }: { facts: Fact[] }) {
   return facts.map(([label, value]) => (
     <div key={label} className="grid grid-cols-[8.5rem_1fr] gap-4 border-b py-5 last:border-b-0">
@@ -112,15 +115,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
   const related = (others ?? []).filter((p) => !alike.some((s) => s.slug === p.slug)).slice(0, 4);
   const brandPage = brands?.some((b) => b.slug === details.brand_slug);
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.name,
-    description: product.description || undefined,
-    image: isRemote(product.image) ? product.image : undefined,
-    brand: { "@type": "Brand", name: product.brand || brand.name },
-    offers: product.sizes.map((s) => ({ "@type": "Offer", name: sizeLabel(s), price: s.price, priceCurrency: "GBP", availability: `https://schema.org/${availability(s)}` })),
-  };
+  const data = productData(product, details);
 
   const facts = filled([
     ["Type", details.type],
@@ -147,7 +142,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
 
   return (
     <div className="pt-18">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      {data && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />}
       <PickedPicture key={`pictures-${product.slug}`}>
         <div className="shell grid gap-10 py-6 md:grid-cols-[1.15fr_1fr] lg:gap-20">
           <Gallery product={product} />
@@ -160,6 +155,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
             {product.line && <p className="type-h3 mt-3 text-primary">{product.line}</p>}
             <div className="mt-6">
               <BuyBox product={product} sticky />
+              <CompareButton product={product} className="mt-3" />
             </div>
             {product.description && <p className="mt-8 max-w-md whitespace-pre-line text-muted-foreground">{product.description}</p>}
             {details.highlights.length > 0 && (
@@ -191,7 +187,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
 
       {details.story_images.length > 0 && (
         <ul className="shell grid grid-cols-2 gap-4 pt-10 md:grid-cols-3" aria-label={`More pictures of ${product.name}`}>
-          {details.story_images.map((src, i) => <li key={i}><Photo src={src} alt="" sizes="(min-width: 768px) 33vw, 50vw" className="aspect-square rounded-2xl" /></li>)}
+          {details.story_images.map((src, i) => <li key={i}><Photo src={src} alt={photoText(product, `${i + 1} of ${details.story_images.length} about it`)} sizes="(min-width: 768px) 33vw, 50vw" className="aspect-square rounded-2xl" /></li>)}
         </ul>
       )}
 

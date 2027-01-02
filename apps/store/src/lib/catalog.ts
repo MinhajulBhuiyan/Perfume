@@ -24,6 +24,12 @@ export async function findProducts(query: ShopQuery) {
   return shopFind(query);
 }
 
+/** The short list of everything that is for sale. */
+export async function getIndex() {
+  await connection();
+  return shopIndex();
+}
+
 /** How many products are for sale. */
 export async function getTotal() {
   await connection();

@@ -50,6 +50,11 @@ export async function switchAccounts(open: boolean) {
   return change(() => saveCheckout({ accounts_open: open === true }));
 }
 
+export async function switchGoogle(open: boolean) {
+  await requireSession();
+  return change(() => saveCheckout({ google_open: open === true }));
+}
+
 export async function saveRules(values: Record<string, unknown>): Promise<Errors | undefined> {
   await requireSession();
   const parsed = parseSettings(values ?? {});

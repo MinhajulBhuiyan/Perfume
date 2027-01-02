@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import { isRemote, type Product } from "@/data/products";
+import { isRemote, photoText, type Product } from "@/data/products";
 
 type Props = {
   src: string;
@@ -33,6 +33,6 @@ export function Photo({ src, alt, sizes, className, imageClassName, style }: Pro
 }
 
 /** A product's own photo: the whole bottle, on white. */
-export function ProductPhoto({ product, imageClassName, ...props }: Omit<Props, "src" | "alt" | "style"> & { product: Product }) {
-  return <Photo {...props} src={product.image} alt={product.name} style={{ backgroundColor: "#fff" }} imageClassName={cn("object-contain", imageClassName)} />;
+export function ProductPhoto({ product, place, imageClassName, ...props }: Omit<Props, "src" | "alt" | "style"> & { product: Product; place?: string }) {
+  return <Photo {...props} src={product.image} alt={photoText(product, place)} style={{ backgroundColor: "#fff" }} imageClassName={cn("object-contain", imageClassName)} />;
 }

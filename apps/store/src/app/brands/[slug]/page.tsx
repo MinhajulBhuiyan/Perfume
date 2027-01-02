@@ -7,21 +7,38 @@ import { ProductCard } from "@/components/product/product-card";
 import { Pages } from "@/components/shop/pages";
 import { RichText } from "@/components/rich-text";
 import { findProducts, getBrands } from "@/lib/catalog";
+import { isRemote } from "@/data/products";
 import { main } from "@/lib/parts";
+import { brandDescription, HIDDEN, pageMeta } from "@/lib/seo";
 
 const PER_PAGE = 24;
+const lastPage = (total: number) => Math.max(1, Math.ceil(total / PER_PAGE));
+const pageOf = (v: unknown) => Math.min(10000, Math.max(1, Math.floor(Number(v) || 1)));
 const find = async (slug: string) => (await getBrands()).find((b) => b.slug === slug);
 
-export async function generateMetadata({ params }: PageProps<"/brands/[slug]">): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps<"/brands/[slug]">): Promise<Metadata> {
   // If the database cannot be reached, the page itself says so.
   const brand = await find((await params).slug).catch(() => undefined);
-  return brand ? { title: brand.name, description: brand.description || `Perfumes by ${brand.name}.` } : {};
+  if (!brand) return {};
+  const page = pageOf((await searchParams).page), more = page > 1 ? `, page ${page}` : "";
+  const name = /perfume|parfum|fragrance/i.test(brand.name) ? brand.name : `${brand.name} perfumes`;
+  const image = [brand.cover_image, brand.logo].find(isRemote);
+  return {
+    ...pageMeta({
+      title: (brand.seo_title || name) + more,
+      whole: !!brand.seo_title,
+      description: `${page > 1 ? `Page ${page}. ` : ""}${await brandDescription(brand).catch(() => `Perfumes by ${brand.name}.`)}`,
+      path: `/brands/${brand.slug}${page > 1 ? `?page=${page}` : ""}`,
+      picture: image ? { url: image, alt: brand.name } : undefined,
+    }),
+    ...(page > lastPage(brand.total) ? { robots: HIDDEN } : {}),
+  };
 }
 
 export default async function BrandPage({ params, searchParams }: PageProps<"/brands/[slug]">) {
   const brand = await main("brand page, the brand", find((await params).slug));
   if (!brand) notFound();
-  const page = Math.min(10000, Math.max(1, Math.floor(Number((await searchParams).page) || 1)));
+  const page = pageOf((await searchParams).page);
   const { products, total } = await main("brand page, its products", findProducts({ brand: brand.name, sort: "newest", page, perPage: PER_PAGE }));
 
   const facts = [[brand.city, brand.country, brand.region].filter(Boolean).join(", "), brand.type, brand.founded_year && `Founded in ${brand.founded_year}`].filter(Boolean);
@@ -54,7 +71,7 @@ export default async function BrandPage({ params, searchParams }: PageProps<"/br
       <ul className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 xl:grid-cols-4">
         {products.map((p) => <li key={p.slug}><ProductCard product={p} section="brand" /></li>)}
       </ul>
-      <Pages page={page} pages={Math.max(1, Math.ceil(total / PER_PAGE))} href={(n) => `/brands/${brand.slug}${n > 1 ? `?page=${n}` : ""}`} />
+      <Pages page={page} pages={lastPage(total)} href={(n) => `/brands/${brand.slug}${n > 1 ? `?page=${n}` : ""}`} />
     </div>
   );
 }

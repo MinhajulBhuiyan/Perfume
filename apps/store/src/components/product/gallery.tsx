@@ -17,7 +17,7 @@ export function Gallery({ product }: { product: Product }) {
       <ViewTransition name={name} share="morph" default="none">
         <div>
           {/* The key restarts the skeleton when the view changes. */}
-          <ProductPhoto key={view} product={{ ...product, image: photos[view] }} sizes="(min-width: 768px) 55vw, 100vw" className="aspect-square w-full rounded-2xl md:max-h-[calc(100svh-14rem)] md:min-h-96" />
+          <ProductPhoto key={view} product={{ ...product, image: photos[view] }} place={photos.length > 1 ? `${view + 1} of ${photos.length}` : undefined} sizes="(min-width: 768px) 55vw, 100vw" className="aspect-square w-full rounded-2xl md:max-h-[calc(100svh-14rem)] md:min-h-96" />
         </div>
       </ViewTransition>
       {photos.length > 1 && (

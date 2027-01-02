@@ -169,8 +169,8 @@ export const SECTIONS: Record<Exclude<Tab, "sizes">, Section[]> = {
     {
       title: "Google and social media",
       fields: [
-        { key: "seo_title", label: "Title in Google", kind: "text", max: 120 },
-        { key: "meta_description", label: "Description in Google", kind: "area", max: 320 },
+        { key: "seo_title", label: "Title in Google", kind: "text", hint: "empty: the name", max: 120 },
+        { key: "meta_description", label: "Description in Google", kind: "area", hint: "empty: made from the description, or from the price and notes", max: 320 },
         { key: "keywords", label: "Keywords", kind: "text", max: 300 },
         { key: "canonical_url", label: "Main link of this page", kind: "link", hint: "only when the same page has another address" },
         { key: "social_image", label: "Picture for social media", kind: "picture" },

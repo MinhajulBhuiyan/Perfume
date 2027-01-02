@@ -8,7 +8,7 @@ import type { Choice, Facets, Place } from "@perfume/shared/server";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Photo } from "@/components/product/photo";
 import { ProductCard } from "@/components/product/product-card";
-import { categoryLabel, type Product } from "@/data/products";
+import { categoryLabel, GENDER, type Product } from "@/data/products";
 import type { NoResults } from "@/lib/catalog";
 import { countFilters, noFilters, several, shopHref, sorts, type Filters, type Several } from "./filters";
 import { Nothing } from "./no-results";
@@ -16,7 +16,6 @@ import { Pages } from "./pages";
 
 const NO_FACETS: Facets = { brands: [], categories: [], families: [], types: [], notes: [], collections: [], countries: [], regions: [], concentrations: [], seasons: [], occasions: [], ml: [], max: [], stock: 0 };
 const TOP_NOTES = 12; // the rest are found with the search box
-const GENDER = ["For Him", "For Her", "Unisex"]; // the categories that say who it is for
 
 /** The choices of one filter. What is chosen stays, also when nothing matches it any more, so that it can be taken off. */
 const withChosen = (choices: Choice[], chosen: (string | number)[]): Choice[] => [

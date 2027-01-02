@@ -40,7 +40,7 @@ export function Footer({ brands, categories, selling }: { brands: number; catego
           target="_blank"
           rel="noreferrer"
           aria-label="Message us on WhatsApp"
-          className="fixed right-4 bottom-4 z-30 grid size-13 place-items-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary-hover max-md:[body:has([data-sticky-buy])_&]:bottom-24"
+          className="fixed right-4 bottom-4 z-30 grid size-13 place-items-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary-hover max-md:[body:has([data-sticky-buy])_&]:bottom-24 [body:has([data-compare-bar])_&]:bottom-44"
         >
           <MessageCircle className="size-5" />
         </a>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { BACKORDER, canBuy, inStock, mainSize, packName, shortName, sizeLabel, whyNot, type Product } from "@/data/products";
 import { useCart } from "@/lib/cart";
+import { CompareButton } from "@/components/compare/compare-button";
 import { ProductPhoto } from "./photo";
 import { Price } from "./price";
 import { photoName, rememberCard } from "./photo-name";
@@ -48,6 +49,7 @@ export function ProductCard({ product, section }: { product: Product; section: s
           {canBuy(size) ? <><Plus className="size-4" /> Add</> : whyNot(size)}
         </button>
       )}
+      <CompareButton product={product} className="mt-1" />
     </article>
   );
 }

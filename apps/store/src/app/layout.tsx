@@ -4,9 +4,11 @@ import { brand } from "@/config/brand";
 import { Providers } from "@/components/layout/providers";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
+import { CompareBar } from "@/components/compare/compare-bar";
 import { CartDrawer } from "@/components/layout/cart-drawer";
 import { getBrands, getCheckout, getLists, getTotal } from "@/lib/catalog";
 import { extra } from "@/lib/parts";
+import { HIDDEN, onGoogle, pageMeta } from "@/lib/seo";
 import { connection } from "next/server";
 import "./globals.css";
 
@@ -15,13 +17,17 @@ const hanken = Hanken_Grotesk({ variable: "--font-hanken", subsets: ["latin"] })
 
 export const viewport: Viewport = { colorScheme: "light" };
 
-export const metadata: Metadata = {
-  title: { default: `${brand.name} | ${brand.tagline}`, template: `%s | ${brand.name}` },
-  description: brand.description,
-  openGraph: { siteName: brand.name, type: "website", locale: "en_GB", description: brand.description, images: [{ url: "/images/social.jpg", width: 1200, height: 630, alt: "A perfume bottle resting among pale stones" }] },
-  // Not launched yet: keep it out of search engines.
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { description, openGraph } = pageMeta({ description: brand.description, path: "/" });
+  return {
+    metadataBase: new URL(brand.address),
+    title: { default: `${brand.name} | ${brand.tagline}`, template: `%s | ${brand.name}` },
+    description,
+    openGraph: { ...openGraph, title: undefined, url: undefined }, // each page has its own
+    // The switch in the panel. A page that must never be shown says so itself.
+    robots: (await onGoogle()) ? undefined : HIDDEN,
+  };
+}
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
@@ -46,6 +52,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <Header />
           <main id="main" className="flex-1">{children}</main>
           <Footer brands={brands} categories={categories} selling={selling} />
+          <CompareBar />
           <CartDrawer />
         </Providers>
       </body>
